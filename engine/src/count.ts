@@ -1,7 +1,10 @@
 // The count is never stored: it is worked out from the pitches of the plate appearance
 // (docs/SPEC.md §2.3, §2.7). This file is the first piece of that derivation.
 
-export type PitchOutcome = 'ball' | 'called' | 'swing' | 'foul';
+// The one list of outcomes. The type is read from it, so a stored pitch is checked
+// against the same four the type allows (engine/src/shape.ts).
+export const PITCH_OUTCOMES = ['ball', 'called', 'swing', 'foul'] as const;
+export type PitchOutcome = (typeof PITCH_OUTCOMES)[number];
 
 export interface Pitch {
   outcome: PitchOutcome;
@@ -34,8 +37,9 @@ export function countOf(pitches: Pitch[]): Count {
       default: {
         // Every outcome is named above. A new member of PitchOutcome that is not given a
         // case makes this line a type error, here, where its effect on the count is decided.
+        // At run time a stored pitch of no known outcome moves nothing; the fold reports it.
         const unhandled: never = pitch.outcome;
-        return unhandled;
+        void unhandled;
       }
     }
   }

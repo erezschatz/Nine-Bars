@@ -163,3 +163,292 @@ Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
 **Why** — The developer's ruling on 2026-12-19: little development of this project will be done on WSL2. If that changes, running `npm install` and `npm test` there is a task of its own.
 
 Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
+
+## D19 · 2026-12-19 · The fold applies what the count gives the batter; forced runners are stored
+
+**Decision** — A plate appearance with no advance from base `0` gets its batter's result from the count: three strikes put him out, four balls put him on first. The log holds no advance for a plain strikeout or walk. Runners forced by a walk are stored, as `origin: 'auto'` advances the draft added with `forceChain`, like the forces on a batted ball.
+**Rejected** — The fold also working out the runners forced by a walk. The draft storing the batter's walk or strikeout as an advance too.
+**Why** — §2.7 reads an explicit batter advance as overriding the count (the dropped third strike, the hit batter), which only works if a plain strikeout or walk stores none. Storing the forces of a walk keeps one rule for every force: it is an auto advance in the log, rolled back in the draft (§4.6), and a run forced home is in the log for a later RBI fold.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D20 · 2026-12-19 · An entry's advances are applied lead runner first
+
+**Decision** — Each runner's advances keep the order they are written in; between runners, the one furthest round is applied first.
+**Rejected** — Applying the advances in the order the entry lists them. Applying them in the order `forceChain` returns them, closest to the batter first.
+**Why** — The draft writes the batter's advance before the runners'. A run has to be in before a trailing runner lands, so that a walk-off ends the play at the right runner and a forced runner does not land on a base whose runner has not left yet.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D21 · 2026-12-19 · Runs on the third out
+
+**Decision** — In the entry that makes the third out, no run counts if any out in it is from base `0` (the batter before first, the strikeout included) or has cause `forced`. A batter tagged out after reaching first is written as `0 → 1` then `1 → OUT` and does not stop a run. An out on a force play has cause `forced`, whoever tapped it (§2.2).
+**Rejected** — Counting every run the scorer moves home, which would leave rule 5.08(a) to the scorer. Storing an order between runners in the entry.
+**Why** — It gets the common cases right (the inning-ending double play, the ground out with a runner crossing, the tag play after a single) from what the entry already holds. The cases it gets wrong are two time plays, both fenced in §4.8: a runner doubled off after a fly ball, and a force out followed by the batter tagged out past first, each with a run crossing before the third out.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D22 · 2026-12-19 · A dropped third strike is still a strikeout
+
+**Decision** — `isStrikeout` and `deriveResult` call three strikes a strikeout whatever the batter's advance says. The advance overrides the out, not the strikeout. `isStrikeout` takes the pitches alone.
+**Rejected** — Reading "an explicit batter advance overrides a count-derived strikeout" as making a dropped third strike something other than a strikeout; `isStrikeout(pitches, advances)` as §4.2 had it.
+**Why** — Official scoring charges the batter and credits the pitcher with a strikeout on a dropped third strike, wherever the batter ends up.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D23 · 2026-12-19 · Who is pitching is null before the lineup entry
+
+**Decision** — `GameState.pitcher` is `PlayerId | null` for each side; `emptyGame()` holds null.
+**Rejected** — An empty string as the id until the lineup entry comes.
+**Why** — `emptyGame()` takes no arguments (§4), so the state has no pitcher until the log names one; an empty string is an id that silently matches nobody.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D24 · 2026-12-19 · Every play before a lineup is an issue of its own
+
+**Decision** — `applyEvent` gives an issue for each plate appearance or baserunning entry folded while no lineup is set, and still applies it.
+**Rejected** — One issue for the log's first entry, checked in `foldLog`.
+**Why** — `foldLog` also folds from a state that is not the start of a game (the draft over the sealed state, §3), where its first entry is rightly not a lineup. Each play without a lineup cannot derive its batter, so each is a problem in its own place in the reconciliation queue.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D25 · 2026-12-19 · The fielding credit is a string until the pad is built
+
+**Decision** — `FieldingCredit` is a `string`, the position sequence as written on paper ("6-4-3").
+**Rejected** — A structured type (positions with tag, force and error marks) now.
+**Why** — The fielding-credit pad is not phase 1 (D3), nothing reads the credit yet, and its shape is better settled by the pad that fills it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D26 · 2026-12-19 · `batterUp(state)` in place of `batterFor(slot, lineups)`
+
+**Decision** — Who is at bat is `batterUp(state)`: the batting side from the half, its slot, its lineup as it stands.
+**Rejected** — `batterFor(slot, lineups)`, as §4.2 named it.
+**Why** — All three things it needs are in the state, and a caller that passed a slot and lineups could pass the wrong side's; one argument cannot.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D27 · 2026-12-19 · Sacrifices are not derived in phase 1
+
+**Decision** — `deriveResult` has no sacrifice; a sacrifice comes out as `'out'`. §2.7 says sac is derived once the fielding credit can tell a bunt or a fly.
+**Rejected** — Deriving a sacrifice from an out with a runner advancing on the same play.
+**Why** — That rule calls every ground out that moves a runner a sacrifice. A bunt or a fly is in the fielding credit, which is not phase 1.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D28 · 2026-12-19 · A hit is named by the first base the batted advance reached
+
+**Decision** — `hitType` is the `to` of the batter's first advance, when its cause is `batted`. A base taken after it on the same play, written as a further advance, is not part of the hit. A dropped third strike is never a hit.
+**Rejected** — The last base the batter reached in the entry.
+**Why** — A single with the batter taking second on the throw is a single, as on paper; the throw is a separate advance with its own cause.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D29 · 2026-12-19 · The state after a third out is already in the next half
+
+**Decision** — After the entry that makes the third out, the state is in the next half with no outs, and `prompt` reads `end-inning`. A game that is over rests on the last half played, with `prompt` `end-game`.
+**Rejected** — Resting on the half that ended, with three outs, until the next entry.
+**Why** — §4.1 has three outs as never a resting state, and the next entry needs the next half's batter and side whatever comes before it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D30 · 2026-12-19 · On a walk-off home run every runner scores
+
+**Decision** — The walk-off stops the play's later advances, except on a home run by the batter, where every run counts. §3.3 and §4.8 both say so.
+**Rejected** — Stopping at the winning run on a home run too.
+**Why** — Rule 9.06(g): on a game-ending home run out of the park, the batter and every runner score. An inside-the-park home run cannot be told from one out of the park in the log; both are counted in full.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D31 · 2026-12-19 · A second lineup entry is ignored with an issue
+
+**Decision** — A lineup entry after one has been folded gives an issue and changes nothing.
+**Rejected** — The later lineup entry replacing the first.
+**Why** — A lineup is corrected by amending the first entry in place (§2.5, D12), and a change of player during the game is a substitution (task `03`). A second lineup is a mistake, and the reconciliation queue should show it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D32 · 2026-12-19 · In a plate appearance only the batter leaves base 0
+
+**Decision** — In a plate appearance, an advance from base `0` by anyone but the derived batter is an issue and is not applied; the count then decides for the batter. A runner placed by hand (§2.6) is a baserunning entry of its own. Where no batter can be derived, the first runner from base `0` is taken for him.
+**Rejected** — Taking any advance from base `0` as the batter's, as the first version of this change did.
+**Why** — The design reader's finding: a placed runner in a plate appearance then silently cancelled the strikeout or the walk, and named the hit. Holding the batter to the derived one makes the entry say one thing.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D33 · 2026-12-19 · A play whose batter cannot be derived is an issue, and the count's out stands
+
+**Decision** — A lineup counts as set only when both sides have batters. A plate appearance whose slot has no one in the lineup gives an issue; a strikeout there still makes its out, and a walk places nobody.
+**Rejected** — Folding such a play with no issue. Leaving the out uncounted.
+**Why** — The design reader's finding. The out is in the pitches whoever was at bat, so the half still ends where it did; the missing batter is a lineup problem, and the issue puts it in the reconciliation queue.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D34 · 2026-12-19 · The derivations are given the batter
+
+**Decision** — `batterAdvances`, `isHitByPitch`, `isWalk`, `hitType` and `deriveResult` take the batter's id, as `batterUp` derives it, and read only his advances. The fold calls `batterAdvances` too, so the fold and the derivations read the same advances.
+**Rejected** — The derivations taking the first advance from base `0` as the batter's, beside a different rule in the fold (the first version of this change); `deriveResult(pa)` with one argument, as §4.2 had it.
+**Why** — The second round of both readers: with a stray runner from base `0` listed first, the fold put the batter on first while `deriveResult` called the play a double, or a hit batter where the fold walked him. One function is one answer.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D35 · 2026-12-19 · The pitch outcomes are one list
+
+**Decision** — `PITCH_OUTCOMES` in `count.ts` is the list, and `PitchOutcome` is read from it. The shape check uses the list; `countOf` and `strikeoutKind` name every outcome in a `switch`, so a new one is a type error in both.
+**Rejected** — A hand-kept copy of the four outcomes in the fold.
+**Why** — The design reader's finding: a fifth outcome added to the type would have type-checked and then been refused in every stored pitch, its out lost.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D36 · 2026-12-19 · A stored entry's shape is checked before it is folded
+
+**Decision** — `engine/src/shape.ts` checks what the fold reads of a stored entry: a lineup's teams, pitchers and batting orders; a play's advances (runner, `from` and `to` among the bases or `OUT`); a plate appearance's pitches. An entry without that shape gives an issue and is not applied.
+**Rejected** — Checking only the arrays inside the fold (the first answer to the design reader). A schema library, which would be a dependency.
+**Why** — Both readers' second round: a lineup without a team, or an advance that is `null`, still threw, and an advance to base 5 put a runner on a base that does not exist, with no issue. The check is its own file so the fold stays under the size budget and reads as baseball.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D37 · 2026-12-19 · A lineup has been folded once a pitcher is named
+
+**Decision** — A lineup entry counts as a second one when the state already names a pitcher for either side, whatever its batting orders hold.
+**Rejected** — Counting a lineup as folded only when a batting order holds a batter.
+**Why** — The cold reader's second round: after a first lineup with both batting orders empty, a second replaced it with no issue. Every lineup entry names both pitchers (the shape check sees to it), so a named pitcher is the mark one was folded, with no new field in the state.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D38 · 2026-12-19 · A steal of home on strike three for the third out is fenced
+
+**Decision** — A run stolen home on the pitch that is strike three for the third out still counts in phase 1. §4.8 fences it.
+**Rejected** — Holding back the runs of a baserunning entry on the pitch until the plate appearance it belongs to ends.
+**Why** — The design reader's second round found it. The run does not count by rule 5.08(a), but the fold applies a baserunning entry before the plate appearance that follows it, and the walk-off or the run is in by then. Holding runs back across entries is a change to how the fold reads the log, for a play that is rare; it can be added when a game needs it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D39 · 2026-12-19 · An entry with no place in the log is reported with seq 0
+
+**Decision** — `foldLog` sets aside an entry that is not an object or has no numeric `seq`, reports it, and folds the rest in `seq` order. Its issue has `seq` 0, and an `eventId` of `''` when it has no string id. `applyEvent` given such an entry reports it the same way and returns the state unchanged.
+**Rejected** — Its position in the array as the issue's `seq`; dropping such an entry with no issue.
+**Why** — The cold reader's third round: a `null` entry threw in the sort. An `Issue`'s `seq` is a place in the log; an entry without one has none, and 0 is a place no entry has (the log's first `seq` is 1). A position in the array would be a second numbering the reconciliation queue does not use.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D40 · 2026-12-19 · The shape check covers every field the fold reads, and every kind
+
+**Decision** — The shape check also checks an advance's `cause`, `origin` and `flags`, a substitution's and a pitching change's side and player, and an entry's own id and `seq`. Its lists are the ones the types are read from: `ADVANCE_CAUSES`, `ADVANCE_FLAGS`, `ORIGINS` and `SIDES` in `entries.ts`, as `PITCH_OUTCOMES` in `count.ts`. `shapeProblem` names every kind of `GameEvent` in a `switch`, so a new kind is a type error there until its shape is checked.
+**Rejected** — Leaving `cause` and `flags` unchecked because the types name them. Checking substitutions and pitching changes only when task `03` folds them.
+**Why** — The design reader's third round: a stored force out with a misspelt cause let a run count on the third out with no issue, and `flags: 1` made `deriveResult` throw. A new kind compiled with no shape check, so task `03` could fold a substitution for side `'visitor'` and throw. The probe in the record below shows the type check failing on a new kind.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D41 · 2026-12-19 · On a walk-off, the batter's out before first still counts
+
+**Decision** — After the winning run, the play's other advances are not applied, except the batter's out from base `0` (and every advance on a home run).
+**Rejected** — Stopping at the winning run with no exception but the home run, as the second version of this change did.
+**Why** — Found by the design reader's third round, which did not report it as a finding: on a walk-off fly ball the batter's out, applied after the run by the lead-runner order, was dropped, and the final state had one out too few. The batter's out before first always comes before the run it lets score.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D42 · 2026-12-19 · `forced` on an out is the scorer's force play, not `forceChain`'s
+
+**Decision** — The fold reads cause `forced` on an out as a force out. An auto advance's `forced` means only that `forceChain` moved the runner; when the scorer changes that advance it becomes theirs, `origin: 'human'`, with their own cause, and a runner tagged out after an auto move is not `forced`. §2.2 says so; the draft that does it is task `08`'s.
+**Rejected** — The fold working out a force out for itself from `forceChain`. Leaving the two meanings of `forced` as they were.
+**Why** — The design reader's fourth round: a runner on first sent to third by `forceChain` on a double, then tagged out there for the third out after a run crossed, kept `forced`, and the fold cancelled a run that counts. The fold cannot tell the two from the entry: an out does not say at which base it was made, and the runner on first was forced only to second. Whether an out was a force is a fact of the play, like a hit against an error, and the scorer enters it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D43 · 2026-12-19 · An entry delivered twice is folded once
+
+**Decision** — `logInOrder` reports a second entry with an id already seen and leaves it out, and reports two entries sharing a `seq` while folding both, in the order given.
+**Rejected** — Folding every entry the log holds, as before.
+**Why** — The design reader's fourth round: sync and a reopened play sealed again can deliver an entry twice, and a strikeout twice made two outs with no issue. A shared `seq` gives the fold no order between two entries, so the reconciliation queue should show it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D44 · 2026-12-19 · `playsOf` gives what each plate appearance was
+
+**Decision** — `engine/src/plays.ts` has `playsOf(log, start)`: each plate appearance the fold applies, with its `seq`, the batter it was applied for and its result. The batter is `batterOf(state, pa)`, which the fold uses too.
+**Rejected** — Leaving each caller (the phone, a batting fold, a derived-context check) to step `applyEvent` and call `batterUp` itself.
+**Why** — The design reader's fourth round: the promise is that the log gives back what each plate appearance was, and only the final state came out. A caller's own loop could not get the batter the fold used where none can be derived, so its results would disagree with the fold's.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D45 · 2026-12-19 · The walk-off home run is `hitType`'s
+
+**Decision** — The fold takes a play as a home run, for the walk-off, when `hitType` of the plate appearance for its batter is 4.
+**Rejected** — The fold's own test for a batted advance from base `0` to home.
+**Why** — The design reader's fourth round: the two differed, and on a dropped third strike that came round to score the fold scored every runner where `deriveResult` called it a strikeout. One function makes the next change in one place.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D46 · 2026-12-19 · Only a string id makes an entry a repeat
+
+**Decision** — `logInOrder` takes an entry for one delivered twice only when its id is a string seen before. An entry with no string id goes on to the shape check, which reports it.
+**Rejected** — Comparing whatever the id is, as the fourth round's version did.
+**Why** — Both readers' fifth round: two stored entries with no id were reported as one entry in the log twice, named `"undefined"`, and the second never got its own shape issue.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D47 · 2026-12-19 · `foldLog` returns its issues in log order
+
+**Decision** — `foldLog` sorts its issues by `seq`, keeping the order they were raised in at one `seq`; those with no place in the log (`seq` 0) come first.
+**Rejected** — The issues of putting the log in order first, then the fold's, as the fourth round's version did. Leaving the sort to each caller.
+**Why** — The design reader's fifth round: §5.2 has every issue collected in log order and the reconciliation queue opened at the first, and a repeated entry at seq 3 came before a play with no result at seq 2.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D48 · 2026-12-19 · `applyEvent` says whether it applied the entry
+
+**Decision** — `applyEvent` returns an `EntryResult`: the `FoldResult` and `applied`, false for an entry refused. Every refusal goes through one place in `applyEvent`. `playsOf` lists a plate appearance only when `applied` is true. `foldLog` still returns a `FoldResult`.
+**Rejected** — `playsOf` keeping its own copy of when the fold refuses an entry, as the fourth round's version did. Telling a refusal by whether the state object changed.
+**Why** — The design reader's fifth round: the next refusal, in task `03` or `04`, would have gone into `applyEvent` and left `playsOf` listing a plate appearance the fold never applied, with nothing failing. One answer, read by both, makes the next refusal one change.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D49 · 2026-12-19 · A batting order of other than nine is applied, with an issue on the lineup entry
+
+**Decision** — The fold applies a lineup entry whose side has other than nine batters and gives the issue `the <side> lineup has <n> batters, not nine` on that entry. A play comes before the lineup only when no lineup entry has been folded (a pitcher is named), not when a side's batting order is empty; an empty side's plays say no batter can be derived for its slot.
+**Rejected** — Refusing such a lineup: every later play would then be "before the lineup" and the game could not be scored on while it is corrected. Leaving the count to task `04`'s validation at the seal: a stored lineup of ten folded with no word, and its tenth batter never came up.
+**Why** — The design reader's final round: a lineup of ten folded silently, and one with empty batting orders made every later play say no lineup entry came before it, which was false. §2.1 says exactly nine; the rest of §5.1 (positions, one player in two slots) stays task `04`'s. This replaces the first sentence of *A play whose batter cannot be derived is an issue, and the count's out stands* (a lineup counted as set only when both sides had batters); the rest of that decision stands: a plate appearance whose slot has no one in the lineup gives an issue, a strikeout there still makes its out, and a walk places nobody.
+Supersedes: D33
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D50 · 2026-12-19 · One id twice with different content is the store's to prevent, not the fold's to choose
+
+**Decision** — When one string id comes twice, the fold folds the first in the log as it was read and reports the second as in the log twice, whether or not the copies differ. It does not compare them.
+**Rejected** — Comparing the copies and saying which was kept, or refusing both: the design reader's finding, which the developer chose to leave.
+**Why** — The design reader's final round found that with two different copies the array order picks the result. The store cannot hold them: §7 makes `events.id` the key of `events`, and a reopened play sealed again changes its row in place (§3.3). The case reaches the fold only from a store that has already broken its own key, and that is task `09`'s schema, whose first box is §7 created as written.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D51 · 2026-12-19 · Whether an entry's runs count reads only the outs that happen
+
+**Decision** — Before any advance is applied, the fold works out which of the entry's advances can happen (each starts where its runner is at that point in the entry, and a runner out or home moves no more), reports the rest, and decides whether runs count from the outs among those alone.
+**Rejected** — Counting every `OUT` written in the entry, as before: the design reader dropped it in the final round as reachable only on an entry that already has an issue, and found it again in the last read with the run lost and the runner on no base.
+**Why** — The design reader's last read: two out, a runner on third and no one on second, an out recorded at second refused. The refused out made three, cancelled the run, and the outs stayed at two: the half went on with the run gone and its runner nowhere, and only the refused out was reported.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D52 · 2026-12-19 · What one plate appearance was is asked with the state before it
+
+**Decision** — `plays.ts` exports `playOf(before, pa)`: the batter the fold applies the entry for (`batterOf`) and its `deriveResult`. `playsOf` is built on it, and code outside the engine (the phone's draft) asks it, never `deriveResult` with a batter of its own.
+**Rejected** — Leaving `deriveResult(pa, batter)` as the only way to ask for one plate appearance. Making the derivations take the state, which would tie the pure helpers of `derive.ts` to the fold.
+**Why** — The design reader's last read: with a short lineup, or with the state after the entry, a caller's batter differs from the fold's, and the result comes back `null` or the next batter's with no issue.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D53 · 2026-12-19 · A `seq` is a whole number from 1
+
+**Decision** — The shape check and the fold's ordering share one test, `isPlace`: a `seq` is a whole number of 1 or more. An entry whose `seq` is 0, negative or a fraction has no place in the log: it is reported with `seq` 0 and not folded.
+**Rejected** — Any finite number, as before. A separate issue for a `seq` of the wrong kind beside the one for no `seq`.
+**Why** — The design reader's last read: an entry at `seq` 0 was folded ahead of the lineup with its issues reading as no place in the log, and one at `-3` was folded first with no issue. The log's first entry is 1, and 0 is what an issue reports for an entry with no place.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D54 · 2026-12-19 · The ground ball with a trailing runner tagged out is fenced, not fixed
+
+**Decision** — §4.8 fences a third play where the fold drops a run that may count: the batter out at first, a run across, and a trailing runner tagged out going to third for the third out. A test pins the fold's answer, the run not counted and, in a tie in the bottom of the ninth, the walk-off missed.
+**Rejected** — Counting the run, the design reader's other way to close it: the entry holds no order between runners, and the same advances make a 6-4-3 double play, where the batter's out is the third and the run does not count. Giving the entry an order between runners now: the spec names it as the later, additive fix, and it is not this task's.
+**Why** — The design reader's read after the last read's fixes found the play unfenced; the developer chose to fence it.
+
+Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
