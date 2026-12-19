@@ -13,8 +13,10 @@ from the build spec agreed the same day and the kickoff's answers.
 - [x] The agent runs `node --test .claude/hooks/check-unit.test.mjs` and reports the output as it came
 - [x] The agent stages a probe file under `engine/src/` alone and the gate refuses it, naming the missing roles
 - [x] A reader given nothing but the repository says what the project is, what was decided and what comes next, and its answers agree with the kickoff
-- [ ] The developer reads `docs/DECISIONS.md` and `docs/PLAN.md` and finds the kickoff's answers in them as given
-- [ ] The developer opens the repository in Claude Code on their machine, runs `/hooks`, and sees the `Stop` entry and the `PreToolUse` entry on `git commit`
+- [x] The developer reads `docs/DECISIONS.md` and `docs/PLAN.md` and finds the kickoff's answers in them as given
+- [x] The developer opens the repository in Claude Code on their machine, runs `/hooks`, and sees the `Stop` entry and the `PreToolUse` entry on `git commit`
+
+The last two boxes were checked by the developer, who reported both as good on 2026-12-19.
 
 ## Decisions
 

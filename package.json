@@ -2,11 +2,13 @@
   "name": "nine-bars",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"engine/test/**/*.test.ts\"",
     "record": "node scripts/compile-record.mjs",
     "changelog": "node scripts/compile-changelog.mjs",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks",
+    "test:gate": "node --test .claude/hooks/check-unit.test.mjs"
   }
 }

@@ -21,3 +21,7 @@ Node 22.18 or later, and git. Then, once:
 This repository is run under [the Unities](https://github.com/erezschatz/Unities), in the
 strict staging: every commit that changes source carries its test, its doc line and its
 task record.
+
+## Licence
+
+MIT. See `LICENSE`.

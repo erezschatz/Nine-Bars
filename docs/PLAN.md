@@ -7,8 +7,8 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 
 ## Steps
 
-- [00-skeleton-and-documentation](../tasks/00-skeleton-and-documentation.md) — Skeleton and documentation · recorded, 2 boxes open
-- [01-toolchain-green](../tasks/01-toolchain-green.md) — Toolchain green
+- [00-skeleton-and-documentation](../tasks/00-skeleton-and-documentation.md) — Skeleton and documentation · done
+- [01-toolchain-green](../tasks/01-toolchain-green.md) — Toolchain green · recorded, 4 boxes open
 - [02-engine-plays-and-the-fold](../tasks/02-engine-plays-and-the-fold.md) — Engine: plays and the fold
 - [03-engine-substitutions-and-pitchers](../tasks/03-engine-substitutions-and-pitchers.md) — Engine: substitutions and pitchers
 - [04-engine-validation-and-reconciliation](../tasks/04-engine-validation-and-reconciliation.md) — Engine: validation and reconciliation
@@ -19,6 +19,7 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store
 - [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation
 - [11-final-run](../tasks/11-final-run.md) — Final run
+- [add-an-mit-licence](../tasks/add-an-mit-licence.md) — Add an MIT licence · done
 
 ## Milestones
 

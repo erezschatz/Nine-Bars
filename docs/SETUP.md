@@ -26,7 +26,8 @@ from a shell is checked like one made through an agent. `npm install` runs it to
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs every test in the repository with `node --test`. |
+| `npm test` | Runs the engine's tests (`engine/test/**/*.test.ts`) with `node --test`. Takes well under a second. |
+| `npm run test:gate` | Runs the Unities gate's own tests. They build throwaway git repositories and take about five minutes; run them after the gate's files are replaced by a newer version of the plugin, not for daily work. |
 | `npm run record` | Compiles `docs/DECISIONS.md` and `docs/PLAN.md` from `tasks/`. Run before each commit. |
 | `npm run changelog -- <version>` | Compiles `CHANGELOG.md` from the task records, at a release. |
 | `node .claude/hooks/check-unit.mjs --staged` | Says what the staged commit still lacks. Prints nothing when it is complete. |

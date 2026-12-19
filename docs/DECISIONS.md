@@ -138,3 +138,11 @@ Source: [tasks/00-skeleton-and-documentation.md](../tasks/00-skeleton-and-docume
 **Why** — It keeps the engine without dependencies. The cost is that syntax Node cannot strip (`enum`, `namespace`, parameter properties) is not used.
 
 Source: [tasks/00-skeleton-and-documentation.md](../tasks/00-skeleton-and-documentation.md)
+
+## D16 · 2026-12-19 · `npm test` runs the engine's tests only
+
+**Decision** — `npm test` is `node --test "engine/test/**/*.test.ts"`. The gate's own tests are a separate command, `npm run test:gate`.
+**Rejected** — A bare `node --test`, which runs every test file in the repository.
+**Why** — A bare run also picks up the gate's tests in `.claude/hooks/`, which build throwaway git repositories and took about five minutes here. The engine's tests are run before every commit and have to answer at once.
+
+Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
