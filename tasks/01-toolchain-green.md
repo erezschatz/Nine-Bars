@@ -12,10 +12,12 @@ The phone's tools are not part of this step; task `06` chooses the phone framewo
 
 - [x] The agent adds `engine/src/` and `engine/test/` with one real function and one test of it, and reports the output of `npm test` as it came
 - [x] The developer runs `npm install` and `npm test` on macOS and sees the test pass
-- [ ] The developer stages a file under `engine/src/` alone, tries to commit it from a shell, and sees the commit refused with the missing roles named
+- [x] The developer stages a file under `engine/src/` alone, tries to commit it from a shell, and sees the commit refused with the missing roles named
 - [x] `docs/SETUP.md` names the Node version each machine ran the tests with
 
 The macOS box was checked by the developer on 2026-12-19, on Node v26.15.0: the type check printed nothing, and the run ended with `tests 6`, `pass 6`, `fail 0`.
+
+The shell-commit box was checked by the developer the same day, on the Mac: the commit was refused with "Incomplete scene: no test change; no doc change; no task change."
 
 ## Decisions
 
