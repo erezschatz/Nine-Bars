@@ -517,6 +517,16 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 
 Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback.
 
+### 6.3a Motion
+
+Every change of state is shown as **motion on the same board**, never as the board redrawn in its new state. A chip travels from where it was to where it lands.
+
+- **Motion is the causal thread.** The scorer moved one chip; the others moved because of it, and the scorer saw it happen. That is what lets the app act without asking for confirmation: the motion already said what happened, on the board the scorer was watching.
+- **Stagger shows cause.** Forced runners advance one after another, the lead runner first and the batter arriving last, as a cascade of about 300ms in all. The eye reads "the line cleared forward because the batter came on", not "the chips jumped".
+- A chip that leaves the board (a run, an out) is seen leaving.
+
+Motion never blocks input: a tap during a cascade is taken, and the board ends in the state the fold gives.
+
 ### 6.4 Protecting the window after the batter lands
 
 - **"Next batter" sits outside the thumb arc**, above the keypad. It requires a deliberate reach.

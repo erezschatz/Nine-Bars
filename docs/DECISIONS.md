@@ -163,3 +163,11 @@ Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
 **Why** — The developer's ruling on 2026-12-19: little development of this project will be done on WSL2. If that changes, running `npm install` and `npm test` there is a task of its own.
 
 Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
+
+## D19 · 2026-12-19 · State changes are shown as motion, forced runners in a staggered cascade
+
+**Decision** — The board shows every change as a chip moving, and forced runners advance one after another in a cascade of about 300ms, lead runner first (`docs/SPEC.md` §6.3a). First set down in the design spec of June 2026; restored to the spec on 2026-12-19 on the developer's word, after the build specs had left it out.
+**Rejected** — Redrawing the board in its new state. Moving all forced runners at once.
+**Why** — The motion is what keeps the scorer the author of the play: they see that the others moved because of the chip they moved, so no confirmation is needed. That a tap is taken during a cascade is the agent's addition, so that motion cannot slow scoring down.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
