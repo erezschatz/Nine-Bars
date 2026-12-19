@@ -155,3 +155,11 @@ Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
 Supersedes: D16
 
 Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
+
+## D18 · 2026-12-19 · This project is developed on macOS only
+
+**Decision** — The developer's machine for Nine Bars is the Mac. The acceptance box that asked for the tests to be run on WSL2 is taken out of this task.
+**Rejected** — Proving the toolchain on WSL2 as well, as the kickoff's task had it.
+**Why** — The developer's ruling on 2026-12-19: little development of this project will be done on WSL2. If that changes, running `npm install` and `npm test` there is a task of its own.
+
+Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)

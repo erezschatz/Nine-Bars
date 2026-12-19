@@ -37,5 +37,9 @@ agent. `npm run prepare` does the second part alone.
 
 ## Machines
 
-The developer works on macOS and on WSL2 under Windows. Task `01` records the Node
-version each machine ran the tests with.
+| Machine | Node |
+|---|---|
+| The developer's Mac | v26.15.0 |
+| The cloud workspace the agent works in | v22.23.5 |
+
+The project is developed on the Mac only (a decision in task `01`).

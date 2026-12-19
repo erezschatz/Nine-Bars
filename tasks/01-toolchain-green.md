@@ -12,9 +12,8 @@ The phone's tools are not part of this step; task `06` chooses the phone framewo
 
 - [x] The agent adds `engine/src/` and `engine/test/` with one real function and one test of it, and reports the output of `npm test` as it came
 - [ ] The developer runs `npm install` and `npm test` on macOS and sees the test pass
-- [ ] The developer runs `npm install` and `npm test` on WSL2 and sees the test pass
 - [ ] The developer stages a file under `engine/src/` alone, tries to commit it from a shell, and sees the commit refused with the missing roles named
-- [ ] `docs/SETUP.md` names the Node version each machine ran the tests with
+- [x] `docs/SETUP.md` names the Node version each machine ran the tests with
 
 ## Decisions
 
@@ -30,6 +29,12 @@ The phone's tools are not part of this step; task `06` chooses the phone framewo
 **Rejected** — The editor as the only place a type error shows. Checking `engine/src/` alone, which would need no `@types/node` and would leave the tests unchecked.
 **Why** — Node strips types without checking them, so a rule held by a type, such as every pitch outcome having its case in `countOf`, was held nowhere a command could see. The cost is that a clone now runs `npm install` before `npm test`, and that `npm test` takes a second or two where it took under one.
 Supersedes: D16
+
+### 2026-12-19 · This project is developed on macOS only
+
+**Decision** — The developer's machine for Nine Bars is the Mac. The acceptance box that asked for the tests to be run on WSL2 is taken out of this task.
+**Rejected** — Proving the toolchain on WSL2 as well, as the kickoff's task had it.
+**Why** — The developer's ruling on 2026-12-19: little development of this project will be done on WSL2. If that changes, running `npm install` and `npm test` there is a task of its own.
 
 ## Review · 2026-12-19
 
