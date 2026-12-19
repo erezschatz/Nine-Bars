@@ -1,17 +1,53 @@
-# Nine Bars — Build Spec v4
+# Nine Bars — Spec
 
-One document. It replaces Build Spec v3 and the v3.1 patch, and carries the decisions of 19 December 2026. Where this document and an older one disagree, this one is right.
+The *what* and the *how*. When this file and the code disagree, fix one of them in the same scene.
 
-Nine Bars is one system with three parts: the **scorer** (the phone app that replaces a paper Reisner card), the **diary** (everything the scorer has scored, kept and queried), and the **official stats** (pulled from MLB, the job MlbApi does today). MlbApi merges into Nine Bars and stays in use until its replacement is stable.
+What was decided and rejected on the way is in `docs/DECISIONS.md`. What is built in which order, and what is done, is in `docs/PLAN.md`. Both are compiled from `tasks/`; this file repeats neither.
 
-Sections 1–5 are the scoring machine and its laws. Sections 6–7 are the phone surface and storage. Sections 8–10 are the system around the scorer. Section 11 is the phase plan. Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat the common path.
+## Why this project exists
 
-**Stack**
+Scoring a baseball game on paper with a Reisner card works because the scorer writes one thing in one place: the play that just finished. Scoring apps break that. They ask for a category ("fielder's choice", "caught stealing") before the fact can be recorded, and they swap the screen under the scorer's hands. Nine Bars is a scorer that takes only physical facts — a chip moved to a base, a pitch, an out — and derives every name and number from them.
 
-- **Engine:** plain TypeScript, no dependencies, tested with `node --test`.
-- **Phone:** React Native (Expo), phone-first, portrait. SQLite on the device (`expo-sqlite`). The React Native vs Kotlin question is still open and is settled before phase 1 starts; phase 0 does not depend on it (see Open items).
-- **Server:** standalone Node, TypeScript, SQLite. It is mounted in Atrium later, once Atrium's API for hosted apps is settled.
-- Single scorer, single device, no collaboration.
+A scored game should not end as a document. The same person scores games and commentates on them, so Nine Bars is a suite with three parts:
+
+- the **scorer**: the phone app that replaces the paper card;
+- the **diary**: everything the scorer has scored, kept and queried ("4 HR in games of his I scored");
+- the **official stats**: pulled from MLB for commentary, the job the MlbApi app does today (`docs/MLBAPI.md`).
+
+One scorer, one phone, one server. No collaboration, no accounts, no live feed for anyone else.
+
+## Scope
+
+**Phase 1: the engine and the phone scorer.** Sections 1–7 of this file, except sync (§7.2) and Retrosheet (§7.3). Within them, phase 1 leaves out: a change in the middle of a plate appearance; the fielding-credit pad; the wild pitch / passed ball refinement; earned runs; the box, line, play-by-play and traditional-card views; the e-ink board variant.
+
+**Not phase 1: everything that needs the server.** Sync, the diary, pre-game stats, the daily capture, live official stats and the stats pages (§7.2, §8–§10). They are specified here so that phase 1 stores what they will need: the keys of §7 and the lineup, substitutions and pitching changes in the log.
+
+There is no date this has to be ready by.
+
+## Architecture
+
+Five parts; §10 has the table. Phase 1 builds the first two.
+
+| Part | Folder | What it is |
+|---|---|---|
+| Engine | `engine/` | The entry types, the fold, validation. Pure TypeScript, no dependencies. |
+| Phone | `phone/` | The scorer: surface, draft, local store. |
+| Server | `server/` | Not phase 1. The store of all games, diary folds, official pulls. Standalone Node; mounted in Atrium later, once Atrium's API for hosted apps is settled. |
+| Stat functions | `stats/` | Not phase 1. dERA, RP/G, wEO+ and the column logic, moved in from MlbApi. |
+| Stats pages | `server/` | Not phase 1. Web pages served by the server: the team table, leaders, series. |
+
+## Stack
+
+| Dependency | What it replaces | Why |
+|---|---|---|
+| Node 22.18 or later | a TypeScript build step | Node runs `.ts` files directly by stripping the types, so the engine has no compiler, no bundler and no `node_modules`. |
+| `node --test` | a test framework | Built into Node. |
+| The phone framework | — | Not chosen yet: React Native (Expo) or Kotlin. Task `06` chooses it; its rows are added to this table then. The board is the fold running live on the draft, so a Kotlin phone means a second engine or a web view running the TypeScript one. |
+| SQLite on the phone | a hand-kept file format | The same schema later runs on the server (§7). |
+
+The engine's TypeScript uses only syntax Node can strip: no `enum`, no `namespace`, no parameter properties. Imports name the file with its `.ts` ending.
+
+Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat the common path.
 
 ---
 
@@ -19,6 +55,7 @@ Sections 1–5 are the scoring machine and its laws. Sections 6–7 are the phon
 
 | Word | Meaning |
 |---|---|
+| **Reisner card** | A paper scoring system in which each play is written once, in the batter's box, in the order it happened. The card this app replaces. |
 | **Chip** | A player's marker on the diamond. |
 | **Entry** | One record in a game's log: the lineup, a plate appearance, a baserunning play, a substitution or a pitching change. In code it is a `GameEvent`. |
 | **Log** | A game's entries, in order. The log is the game; everything else is computed from it. |
@@ -28,26 +65,9 @@ Sections 1–5 are the scoring machine and its laws. Sections 6–7 are the phon
 | **Diary** | The games the scorer has scored, and anything computed from them. |
 | **Pre-game stats** | A player's official numbers as they stood before the game being scored. Fetched from MLB, shown when hovering the player on the card. |
 | **Daily capture** | The server saving, once a day, the stats MLB cannot give for a past date (wRC+, wOBA, WAR). |
+| **Atrium** | The developer's own platform that hosts his server apps. Named here only as where the server part will later be mounted. |
+| **Cold reader** | A reader that did not write a change and reads its diff against the task record before it is committed (`docs/reviewer.md`). |
 | **Live official stats** | Official numbers as they are right now, pulled from MLB when asked for. |
-
----
-
-## What changed from v3 and the v3.1 patch
-
-| § | Change | Why |
-|---|---|---|
-| — | One document; the system is named Nine Bars and includes MlbApi | Decided 12 and 19 December |
-| Stack | Server is standalone Node, not a Deno API inside Atrium | Atrium is being rewritten; its API for hosted apps is not settled |
-| 2.1 | The lineup is the first entry of every game's log | v3 saved plays but never said where the list of who is playing is saved |
-| 2.1 | The pitcher is recorded separately from the batting order | With the DH he is not one of the nine batters, and he is tallied on his own in any case |
-| 2.1, 11 | Substitutions and pitching changes are entries, and are in phase 1 | Every real game has them; a game scored without them stores wrong player ids |
-| 4 | `emptyGame()` takes no arguments | The lineup now comes from the log |
-| 7 | Sync sends a whole game and the server replaces its copy; the phone can pull a game back | Row-by-row sync never tells the server about a removed entry |
-| 7 | Rule for creating players, teams and games: look up by MLB id first, flag similar names | Without it the same player gets two ids |
-| 9 | Pre-game stats are saved on the server once fetched | Hovering an old game must not depend on MLB still answering for that date |
-| 9 | Rules for opening day and playoff games | The date range was empty or undefined in both cases |
-| 9 | Daily capture runs at a fixed hour | "After the last game ends" is hard to detect |
-| 11 | Two small experiments get a fixed place in the order | One decides the size of the daily capture; the other gives real games to test the engine |
 
 ---
 
@@ -202,6 +222,8 @@ type AdvanceCause =
 **Why `cause` is mandatory.** Two consumers, neither optional. (1) Conservative automation: `forced` is the only cause the machine may author, and it is what authorises moving a chip unasked. (2) The hit-vs-error distinction: `batted` vs `error` vs `fielderschoice` is the difference between a single, a reached-on-error and a fielder's choice landing the batter on the same base.
 
 Earned-run reconstruction is a third consumer and gets **no vote on the schema**. It is another fold, addable any time or never.
+
+**Open question: `runner`.** A play stores who the runner is, although the fold already knows who occupies the base he leaves from. If a lineup entry is corrected (the wrong player was picked), every advance of that player still names the old id. Either the correction rewrites those ids, or advances stop storing the id except for a placed runner. Task `03` decides it, with the amend-the-lineup test (§4.7) as the judge; this paragraph is replaced by the answer then.
 
 ### 2.3 The pitch
 
@@ -418,7 +440,7 @@ The most-tested part of the build.
 - `PITCHER`: outs and strikeouts before and after a change go to the right pitcher
 - derived-context check: for any log, every play's derived half, slot, batter and pitcher are as expected
 - **amend-and-refold:** amend an early entry and assert the whole game after it recomputes, with the expected `Issue` list
-- amend the lineup (swap one player for another) and assert what the fold reports (see Open items, first entry)
+- amend the lineup (swap one player for another) and assert what the fold reports (the open question at the end of §2.2)
 - the reducer never throws, for any entry against any state
 
 ---
@@ -618,12 +640,12 @@ Only finished games (§4.1) count as results. Unfinished games are listed as unf
 
 **Live official stats** (pulled on request, nothing kept), shown on the stats pages (§10):
 
-- **the team table**: every player on a team with his stat columns, hitters and pitchers, as MlbApi shows it today. Columns can be added and removed, calculated columns (dERA, RP/G, wEO+) are kept, and pitchers show games and innings, not only an innings-per-game average
+- **the team table**: every player on a team with his stat columns, hitters and pitchers, two teams side by side, as MlbApi shows it today (`docs/MLBAPI.md`). Columns can be added and removed, calculated columns (dERA, RP/G, wEO+) are kept, and pitchers show games and innings, not only an innings-per-game average
 - a player's full line, for "X out of his Y"
 - season series and current series between two teams
 - the leader in each column, calculated columns included
 
-**Import** (an experiment first, §11): MLB's play-by-play converted into a Nine Bars log. It gives any MLB game as a scorecard, a comparison of a scored card against the official scorer, and real games as tests for the engine. It is an import only, never a live fill of a game being scored.
+**Import** (tried once in phase 1, as task `05`, to get real games as engine tests; the import itself is not phase 1): MLB's play-by-play converted into a Nine Bars log. It gives any MLB game as a scorecard, a comparison of a scored card against the official scorer, and real games as tests for the engine. It is an import only, never a live fill of a game being scored.
 
 ---
 
@@ -698,40 +720,19 @@ The tables hold raw API payloads. dERA, RP/G and wEO+ are functions over them, a
 | **Stat functions** | dERA, RP/G, wEO+ and the column logic from MlbApi | Pure functions, moved in from MlbApi. Its per-player fetching from the browser does not move. |
 | **Stats pages** | Web pages served by the server: the team table, leaders, series, and later the diary | This is the part that replaces MlbApi's screen. Opened in a browser, not in the scorer. |
 
-Repository layout follows the same five parts. It is fixed during scaffolding.
+The folders are in *Architecture*, at the top of this file.
 
 ---
 
-## 11. Phase plan
+## Not verified yet
 
-**Phase 0 — the engine. No UI, no storage.** The entry schema (§2) including lineup, substitution and pitching-change entries; the fold (§4) with `forceChain`, derived inning / slot / batter / pitcher, slot suppression, the never-throwing reducer; validation and reconciliation (§5). Plain TypeScript, `node --test`. This is most of the thinking and it is where the design either holds or does not.
+These belong to work after phase 1. Each is checked when its part is built.
 
-**Experiment A — any time, independent of the scorer.** Check whether MLB's API returns all players in one call. The answer decides whether the daily capture is one request or about 1,500.
-
-**Experiment B — right after phase 0.** Convert one official MLB play-by-play into a Nine Bars log and fold it. If it works, real games become engine tests.
-
-**Phase 1 — the 95% path.** The three-element surface (§6); the draft / seal / reopen loop (§3) with illegal-draft tolerance and seal validation; the store with its keys (§7); the lineup panel; the plain substitution and the pitching change; the live fold driving the board and the prompt.
-
-**Phase 1 excludes:** changes in the middle of a plate appearance; the fielding-credit pad; WP/PB refinement; earned runs; box / line / play-by-play / traditional-card views; Retrosheet; sync; the e-ink board variant.
-
-**Server track — alongside, independent of the scorer.** The server skeleton, the team table on a stats page (§8, the screen MlbApi has today), the daily capture (§9.2) and the pre-game stats endpoint (§9.1). MlbApi is retired only when the team table here does everything it does. Useful for the podcast with zero scored games. The daily capture cannot fill in days it missed, so it is worth having running before opening day; a late start costs only those days.
-
-**Once the scorer and the server both exist:** sync (§7.2); lineup pre-filled from MLB's roster for the game; the hover showing pre-game stats.
-
-**Later, each additive:** diary folds, live official pulls, leaders, column configuration, play-by-play import, projections, fielding credit, Retrosheet. A new view is a new fold with no schema change. Nothing here reaches back and reshapes phase 1.
-
----
-
-## Open items
-
-1. **`Advance.runner` stores a player id the fold could work out.** A play stores who the runner is, although the fold already knows who occupies the base he leaves from. If a lineup entry is corrected (wrong player picked), every advance of that player still names the old id. Either the correction rewrites those ids, or advances stop storing the id except for a placed runner. To be decided in phase 0, with the amend-the-lineup test (§4.7) as the judge.
-2. **React Native or Kotlin for the phone.** Settled before phase 1. The board is the fold running live on the draft, so a Kotlin phone means a second engine or a web view running the TypeScript one.
-3. **Experiment A:** the all-players call (leaders and the daily capture want it).
-4. Whether the league totals behind the RPPA constant can be asked for by date range, or need their own daily capture.
-5. The schedule call for season series and current series.
-6. **Experiment B:** whether play-by-play runner movements map cleanly onto `Advance` with a `cause`.
-7. OPS+ does not appear in the API output seen so far. Dropped unless it turns up.
-8. How the server is mounted in Atrium, once Atrium's API exists.
+- Whether MLB's API returns all players in one call. The answer decides whether the daily capture (§9.2) is one request or about 1,500, and the leaders want it too.
+- Whether the league totals behind the RPPA constant can be asked for by date range, or need their own daily capture.
+- The schedule call for season series and current series.
+- OPS+ does not appear in the API output seen so far. Dropped unless it turns up.
+- How the server is mounted in Atrium, once Atrium's API exists.
 
 ---
 

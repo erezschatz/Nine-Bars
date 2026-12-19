@@ -1,0 +1,41 @@
+# Plan
+
+The steps are the task files, in file-name order unless a decision says otherwise. Milestones and
+what is not in scope are set by decisions. All of it is compiled from `tasks/` after each merge.
+
+<!-- Compiled from tasks/ by scripts/compile-record.mjs. Do not edit below this line by hand. -->
+
+## Steps
+
+- [00-skeleton-and-documentation](../tasks/00-skeleton-and-documentation.md) — Skeleton and documentation · recorded, 2 boxes open
+- [01-toolchain-green](../tasks/01-toolchain-green.md) — Toolchain green
+- [02-engine-plays-and-the-fold](../tasks/02-engine-plays-and-the-fold.md) — Engine: plays and the fold
+- [03-engine-substitutions-and-pitchers](../tasks/03-engine-substitutions-and-pitchers.md) — Engine: substitutions and pitchers
+- [04-engine-validation-and-reconciliation](../tasks/04-engine-validation-and-reconciliation.md) — Engine: validation and reconciliation
+- [05-a-real-game-through-the-engine](../tasks/05-a-real-game-through-the-engine.md) — A real game through the engine
+- [06-choose-the-phone-framework](../tasks/06-choose-the-phone-framework.md) — Choose the phone framework
+- [07-phone-the-board-and-the-keypad](../tasks/07-phone-the-board-and-the-keypad.md) — Phone: the board and the keypad
+- [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen
+- [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store
+- [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation
+- [11-final-run](../tasks/11-final-run.md) — Final run
+
+## Milestones
+
+- After 10: a full real game is scored on the phone at the speed of the broadcast (D4)
+
+## Not in scope
+
+- sync between the phone and the server (D3)
+- the server, the diary and its folds across games (D3)
+- pre-game stats, the hover on the card and the daily capture (D3)
+- live official stats and the stats pages that replace MlbApi (D3)
+- a substitution or pitching change in the middle of a plate appearance (D3)
+- the fielding-credit pad (D3)
+- telling a wild pitch from a passed ball (D3)
+- earned runs (D3)
+- the box score, line score, play-by-play and traditional-card views (D3)
+- Retrosheet export and import (D3)
+- importing MLB play-by-play as a feature (task 05 only tries it once) (D3)
+- the e-ink board variant (D3)
+- support for the extra-innings placed runner, and any rule variant (D3)
