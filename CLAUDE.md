@@ -67,10 +67,11 @@ a record says which of the two is meant.
   top-level folder, or a new folder under `engine/`, is a decision in the task that needs
   it. `server/` and `stats/` are named in the spec and are not phase 1.
 - **No new dependency without a row in the spec's stack table** (`docs/SPEC.md`,
-  *Stack*), in the same commit. The engine has none and stays that way.
+  *Stack*), in the same commit. The engine needs nothing installed to run and stays that
+  way; the type-checker and Node's type definitions are development dependencies.
 - **TypeScript that Node can run as it is.** No `enum`, no `namespace`, no parameter
   properties; imports name the file with its `.ts` ending. There is no build step for
-  the engine.
+  the engine. `npm test` checks the types first (`tsc --noEmit`) and refuses these.
 - **Readable in week one.** If a construct would be unreadable to a strong TypeScript
   developer who does not know this code, write it the plain way.
 - **One file per unit**, split at about 400 lines. Comments explain why, not what.
@@ -80,7 +81,8 @@ a record says which of the two is meant.
 ## Division of labour
 
 - **Claude** writes the code, the tests, the docs and the task records; runs the engine's
-  tests (`npm test`) and reports the output as it came, not as a verdict.
+  tests (`npm test`, which checks the types and then runs the tests) and reports the
+  output as it came, not as a verdict.
 - **The developer** runs the tests on their own machine, builds and installs the phone
   app, runs it on the phone, and says whether it works. Nothing is called working on the
   phone until the developer has run it there.

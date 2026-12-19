@@ -40,12 +40,14 @@ Five parts; §10 has the table. Phase 1 builds the first two.
 
 | Dependency | What it replaces | Why |
 |---|---|---|
-| Node 22.18 or later | a TypeScript build step | Node runs `.ts` files directly by stripping the types, so the engine has no compiler, no bundler and no `node_modules`. |
+| Node 22.18 or later | a TypeScript build step | Node runs `.ts` files directly by stripping the types, so nothing is compiled or bundled before the engine runs, and the engine needs nothing installed to run. |
+| `typescript` (development only) | the editor as the only place a type error shows | Node strips types without checking them. `tsc --noEmit` checks them, as the first half of `npm test`. It writes no files. |
+| `@types/node` (development only) | — | Node's own type definitions, so the checker can read the tests, which import `node:test`. |
 | `node --test` | a test framework | Built into Node. |
 | The phone framework | — | Not chosen yet: React Native (Expo) or Kotlin. Task `06` chooses it; its rows are added to this table then. The board is the fold running live on the draft, so a Kotlin phone means a second engine or a web view running the TypeScript one. |
 | SQLite on the phone | a hand-kept file format | The same schema later runs on the server (§7). |
 
-The engine's TypeScript uses only syntax Node can strip: no `enum`, no `namespace`, no parameter properties. Imports name the file with its `.ts` ending.
+The engine's TypeScript uses only syntax Node can strip: no `enum`, no `namespace`, no parameter properties. Imports name the file with its `.ts` ending. The checker refuses anything else (`erasableSyntaxOnly` in `tsconfig.json`).
 
 Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat the common path.
 

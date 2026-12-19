@@ -16,8 +16,8 @@ of a task file is in `tasks/README.md`; this page is how a task goes from open t
 ## 2. Doing the work
 
 - Work on `main`. There are no pull requests here unless the developer asks for one.
-- Run `npm run prepare` once after cloning. It turns on the commit check for commits
-  made from a shell.
+- Run `npm install` once after cloning. It brings the type-checker and turns on the
+  commit check for commits made from a shell.
 - A commit is a complete scene. Which files count as what:
 
 | Role | Files | Rule |

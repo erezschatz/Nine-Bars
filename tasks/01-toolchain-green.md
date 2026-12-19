@@ -11,8 +11,8 @@ The phone's tools are not part of this step; task `06` chooses the phone framewo
 **Acceptance**
 
 - [x] The agent adds `engine/src/` and `engine/test/` with one real function and one test of it, and reports the output of `npm test` as it came
-- [ ] The developer runs `npm run prepare` and `npm test` on macOS and sees the test pass
-- [ ] The developer runs `npm run prepare` and `npm test` on WSL2 and sees the test pass
+- [ ] The developer runs `npm install` and `npm test` on macOS and sees the test pass
+- [ ] The developer runs `npm install` and `npm test` on WSL2 and sees the test pass
 - [ ] The developer stages a file under `engine/src/` alone, tries to commit it from a shell, and sees the commit refused with the missing roles named
 - [ ] `docs/SETUP.md` names the Node version each machine ran the tests with
 
@@ -23,6 +23,13 @@ The phone's tools are not part of this step; task `06` chooses the phone framewo
 **Decision** — `npm test` is `node --test "engine/test/**/*.test.ts"`. The gate's own tests are a separate command, `npm run test:gate`.
 **Rejected** — A bare `node --test`, which runs every test file in the repository.
 **Why** — A bare run also picks up the gate's tests in `.claude/hooks/`, which build throwaway git repositories and took about five minutes here. The engine's tests are run before every commit and have to answer at once.
+
+### 2026-12-19 · A type-checker is a development dependency
+
+**Decision** — `typescript` and `@types/node` are development dependencies. `npm test` is now the type check (`tsc --noEmit`) and then the engine's tests, `node --test "engine/test/**/*.test.ts"`; the gate's own tests stay out of it, as `npm run test:gate`. Ruled by the developer on 2026-12-19, asked whether the editor was enough. The decision *The engine has no build step* stands: the checker writes no files, and the engine still needs nothing installed to run.
+**Rejected** — The editor as the only place a type error shows. Checking `engine/src/` alone, which would need no `@types/node` and would leave the tests unchecked.
+**Why** — Node strips types without checking them, so a rule held by a type, such as every pitch outcome having its case in `countOf`, was held nowhere a command could see. The cost is that a clone now runs `npm install` before `npm test`, and that `npm test` takes a second or two where it took under one.
+Supersedes: D16
 
 ## Review · 2026-12-19
 
@@ -90,3 +97,68 @@ Still open, for the developer:
 - `docs/SETUP.md` gets the Node version of each machine (`node --version`) once the two runs are done.
 
 Reviewed by: a read-only subagent given `docs/reviewer.md`, the staged diff and the task files, and a second one given the plugin's design reader's brief, the staged diff and this task's Context; neither had seen the work.
+
+## Review · 2026-12-19 · the type-checker
+
+By the cold reader, on the staged diff of the scene that added the type-checker.
+
+### Acceptance boxes still say `npm run prepare`
+
+**Found** — The acceptance boxes for macOS and WSL2 said "`npm run prepare` and `npm test`", though after this change `npm run prepare` installs no type-checker and `npm test` would fail on a fresh clone.
+
+**Done when**
+
+- [x] acceptance box 2 (macOS) → names `npm install`, then `npm test`
+- [x] acceptance box 3 (WSL2) → the same
+- [x] the older `## What was done` list "Still open, for the developer" → left as history, with the new section clearly replacing it
+- [x] README, `docs/SETUP.md`, `docs/working-on-a-task.md`, the new decision → still say `npm install`
+- [x] box 4 (commit refused from a shell) and box 5 (Node version in SETUP) → unchanged
+
+**Not asked** — no change to the Promise, no new box, no change to the `prepare` script.
+
+### D16 no longer describes `npm test`, and the new decision does not amend it
+
+**Found** — D16 says `npm test` is the engine's tests alone; `package.json` now runs the type check first, and the new decision said nothing of D16.
+
+**Done when**
+
+- [x] the compiled `npm test` decisions → describe the `test` script `package.json` actually has: type check, then the engine's tests only
+- [x] the point that the gate's tests stay out of `npm test` → unchanged, restated in the new decision
+- [x] D15 *The engine has no build step* → unchanged, and the new decision still says it stands
+- [x] `node scripts/compile-record.mjs --check` → exit 0 after the change
+
+**Not asked** — no change to the `test` script itself, and no splitting of the type check out of `npm test`.
+
+### The record says CLAUDE.md changed in a way it did not
+
+**Found** — The record said `CLAUDE.md` now says `npm install` where it said `npm run prepare`; it never named either. Its real changes, and four smaller ones elsewhere, were not named.
+
+**Done when**
+
+- [x] the record's line on CLAUDE.md → describes the rule change on dependencies and the type-check note
+- [x] the record's line on README, `docs/SETUP.md`, `docs/working-on-a-task.md` → still says they now name `npm install`
+- [x] `docs/SETUP.md`'s new `npm run typecheck` row and changed `npm test` timing → named in the record
+- [x] the rest of the record → unchanged
+
+**Not asked** — no change to CLAUDE.md's text, and no re-listing of the lockfile's contents.
+
+The reader ran `npm run typecheck`, `npm test` and the record compiler's check, and each exited 0. The boxes of this round were ticked by the agent from the corrected text and the compiler's check run again; the reader did not read the corrections a second time.
+
+## What was done
+
+A type-checker was added, on the developer's ruling. `package.json` now has `typescript` and `@types/node` as development dependencies, a `typecheck` command (`tsc --noEmit`), and a `test` command that runs it before the tests; `package-lock.json` pins what was installed (TypeScript 7.1.2). `tsconfig.json` checks `engine/src/` and `engine/test/`, strictly, and refuses syntax Node cannot strip. `.gitignore` leaves `node_modules/` out. The scripts in `package.json` were also put in a new order.
+
+In the docs: the spec's stack table has a row for each of the two, its Node row no longer says there is no `node_modules`, and a sentence says the checker refuses syntax Node cannot strip. `CLAUDE.md` changes its rule on dependencies from "the engine has none" to "the engine needs nothing installed to run", with the checker and Node's type definitions named as development dependencies; says that `npm test` checks the types first; and says the same in *Division of labour*. The README, `docs/SETUP.md` and `docs/working-on-a-task.md` say `npm install` where they said `npm run prepare`. `docs/SETUP.md` also has a row for `npm run typecheck`, and gives `npm test` as taking a second or two.
+
+In this task file, the two acceptance boxes for macOS and WSL2 now say `npm install` in place of `npm run prepare`, since `npm run prepare` alone no longer brings what `npm test` needs. The check they ask for is the same.
+
+Run in the session that did this work, on Node 22.23.5, output as it came:
+
+- `npm run typecheck` on the code as committed: exit 0, nothing reported.
+- With a fifth outcome, `'tip'`, added to `PitchOutcome` and no case for it: `engine/src/count.ts(37,15): error TS2322: Type '"tip"' is not assignable to type 'never'.`, exit 2. The change was then discarded. This is the first box of the design reader's item above, now shown by a command and not only by reading.
+- With a file holding an `enum`: `error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.`, exit 2. The file was then removed.
+- `npm test`: the type check, then six `ok` lines and a closing block with `# pass 6` and `# fail 0`.
+
+For the developer: the list "Still open" in the first record above is left as it was written, and its first two lines are replaced by this: on macOS and on WSL2, `npm install`, then `npm test`; expect the type check to print nothing, then six `ok` lines and `# pass 6`, `# fail 0`. The other two checks are as they were.
+
+Reviewed by: a read-only subagent given `docs/reviewer.md`, the staged diff and this file; it had not seen the work.

@@ -146,3 +146,12 @@ Source: [tasks/00-skeleton-and-documentation.md](../tasks/00-skeleton-and-docume
 **Why** — A bare run also picks up the gate's tests in `.claude/hooks/`, which build throwaway git repositories and took about five minutes here. The engine's tests are run before every commit and have to answer at once.
 
 Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
+
+## D17 · 2026-12-19 · A type-checker is a development dependency
+
+**Decision** — `typescript` and `@types/node` are development dependencies. `npm test` is now the type check (`tsc --noEmit`) and then the engine's tests, `node --test "engine/test/**/*.test.ts"`; the gate's own tests stay out of it, as `npm run test:gate`. Ruled by the developer on 2026-12-19, asked whether the editor was enough. The decision *The engine has no build step* stands: the checker writes no files, and the engine still needs nothing installed to run.
+**Rejected** — The editor as the only place a type error shows. Checking `engine/src/` alone, which would need no `@types/node` and would leave the tests unchecked.
+**Why** — Node strips types without checking them, so a rule held by a type, such as every pitch outcome having its case in `countOf`, was held nowhere a command could see. The cost is that a clone now runs `npm install` before `npm test`, and that `npm test` takes a second or two where it took under one.
+Supersedes: D16
+
+Source: [tasks/01-toolchain-green.md](../tasks/01-toolchain-green.md)
