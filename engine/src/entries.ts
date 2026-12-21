@@ -43,13 +43,14 @@ export interface LineupSlot {
   uniform?: number;
 }
 
-export type Position = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 'DH';
+export const POSITIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'DH'] as const;
+export type Position = (typeof POSITIONS)[number];
 
 export interface SubstitutionEvent extends EventBase {
   kind: 'SUB';
   side: Side;
   slot: number; // 1–9
-  player: PlayerId;
+  player?: PlayerId; // the player coming in; absent when the slot's player only changes position
   position: Position;
   uniform?: number;
 }
@@ -81,8 +82,16 @@ export interface BrTiming {
   onPitch: boolean; // true: during pitch pitchesThrown + 1; false: between pitches
 }
 
+// Which chip an advance moves, named as baseball names a runner: by the base he held
+// when the entry began. 0 is a chip that was on no base then: the batter in a plate
+// appearance, a runner placed by hand in a baserunning entry. Who the chip is, is never
+// stored: the fold knows who holds each base and who is at bat (docs/SPEC.md §2.2).
+export const RUNNERS = [0, 1, 2, 3] as const;
+export type Runner = (typeof RUNNERS)[number];
+
 export interface Advance {
-  runner: PlayerId;
+  runner: Runner;
+  player?: PlayerId; // only for a runner placed by hand (§2.6): no base and no slot names him
   from: Base;
   to: Base | OUT;
   cause: AdvanceCause;

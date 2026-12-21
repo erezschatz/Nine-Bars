@@ -146,7 +146,7 @@ interface SubstitutionEvent extends EventBase {
   kind: 'SUB';            // "X replaces whoever is in this batting slot"
   side: Side;
   slot: number;           // 1–9
-  player: PlayerId;       // the player coming in
+  player?: PlayerId;      // the player coming in; absent when the slot's player only changes position
   position: Position;
   uniform?: number;
 }
@@ -180,14 +180,15 @@ interface BaserunningEvent extends PlayEvent {
 
 **The pitcher is his own track.** Who is pitching is never worked out from the batting order. It starts as `TeamLineup.pitcher` and changes only with a `PITCHER` entry. Pitchers are tallied separately from batters (§4.2).
 
-**A substitution is one plain swap.** It covers a pinch hitter, a pinch runner, a defensive replacement and a player changing position (same player, new position). If the player going out is on base, the incoming player takes his chip.
+**A substitution is one plain swap.** It covers a pinch hitter, a pinch runner, a defensive replacement and a player changing position. A change of position names no player: it is for whoever holds the slot, so it stores no id to go stale (§2.2). If the player going out is on base, the incoming player takes his chip.
 
-**What is deliberately absent from a play.** No `half`. No `battingSlot`. No `batter`. No `pitcher`. All are derived by the fold:
+**What is deliberately absent from a play.** No `half`. No `battingSlot`. No `batter`. No `pitcher`. No runner's id (§2.2). All are derived by the fold:
 
 - `half` is a function of accumulated outs.
 - `battingSlot` is a function of accumulated sealed plate appearances, minus the §4.5 suppression.
 - `batter` is a function of `battingSlot` and the lineup as it stands at that point in the log.
 - `pitcher` is the last pitcher named for the fielding side at that point in the log.
+- who a runner is, is whoever holds his base at that point in the log.
 
 Storing them is what made correcting an old play into bookkeeping: change inning 2's out into a run and every later play carries a stale inning and a stale slot that a human has to rewrite. With none of it stored, the correction is arithmetic the fold already does.
 
@@ -198,8 +199,11 @@ Storing them is what made correcting an old play into bookkeeping: change inning
 An advance is the atom of state change. An out is an advance whose destination is `OUT`. A run is an advance to base `4`. A placed runner is an advance *from* base `0`.
 
 ```typescript
+type Runner = 0 | 1 | 2 | 3;  // the base the chip held when the entry began; 0 = on no base
+
 interface Advance {
-  runner: PlayerId;
+  runner: Runner;            // which chip: "the runner from first" is 1, the batter is 0
+  player?: PlayerId;         // only for a runner placed by hand (§2.6)
   from: Base;
   to: Base | OUT;
   cause: AdvanceCause;
@@ -224,7 +228,9 @@ type AdvanceFlag = 'hbp' | 'no-rbi';
 type FieldingCredit = string;  // "6-4-3" as written on paper; its shape is settled with the pad (§6.7)
 ```
 
-**The batter's advance is the one from base `0`.** In a plate appearance only the batter leaves base `0`; any other runner from base `0` there is an issue and is not applied (§4.8). A runner may have more than one advance in one entry (a single, then second on the throw); they are applied in the order written.
+**An advance names its chip, not its player.** `runner` is the base the chip held when the entry began, as baseball names a runner: the runner from first is `1` for the whole entry, wherever he gets to. `0` is a chip that was on no base: in a plate appearance, the batter. A runner may have more than one advance in one entry (a single, then second on the throw: `runner: 0` from `0` to `1`, then `runner: 0` from `1` to `2`); they are applied in the order written. Who the chip is, is not stored: the fold knows who holds each base and who is at bat.
+
+**One advance names a player: a runner placed by hand** (§2.6). No base and no batting slot says who he is, so his advances carry `player`, with `runner: 0`, in a baserunning entry. Anywhere else a `player` is refused (§4.8): it would be a second answer to what the fold derives. Being the one id a play stores, it is the one that can go stale, so the fold checks it: a placed runner who is not in the batting side's lineup as it stands is an issue, and he is placed all the same; one who is already on a base is an issue and is not placed. A batter who is already on a base (placed there, then due up) is an issue too, and is treated as a batter no one can name (§4.8), so no player is ever two chips.
 
 **An out on a force play has cause `forced`**, whoever tapped it. The fold needs it to know whether a run scored on the third out (§4.8). On an advance to a base, `forced` with `origin: 'auto'` says only that `forceChain` moved the runner because he had to vacate his base. When the scorer changes such an advance (holds the runner, sends him further, puts him out), it becomes the scorer's, `origin: 'human'`, with the scorer's cause: a runner sent to third on a double and tagged out there is not `forced`. The draft must not carry the auto cause onto the scorer's out.
 
@@ -232,7 +238,7 @@ type FieldingCredit = string;  // "6-4-3" as written on paper; its shape is sett
 
 Earned-run reconstruction is a third consumer and gets **no vote on the schema**. It is another fold, addable any time or never.
 
-**Open question: `runner`.** A play stores who the runner is, although the fold already knows who occupies the base he leaves from. If a lineup entry is corrected (the wrong player was picked), every advance of that player still names the old id. Either the correction rewrites those ids, or advances stop storing the id except for a placed runner. Task `03` decides it, with the amend-the-lineup test (§4.7) as the judge; this paragraph is replaced by the answer then.
+**Why no id.** The scorer moves the chip standing on first; which player that chip is was the app's reading of the lineup at that moment, not something the scorer entered. Stored, it is the same stale context as an inning or a batting slot (§2.1): correct the lineup entry, or add a substitution the scorer missed two innings ago, and every later advance would name the wrong player until something rewrote it. With no id in the play, either correction is one entry, and the fold credits everything after it to the right player. What is given up is a cross-check: after an amendment, an advance follows whoever now holds its base, with no issue to say that it is someone else.
 
 ### 2.3 The pitch
 
@@ -268,7 +274,7 @@ The fold does not need this, but play-by-play cannot reconstruct it afterwards, 
 
 ### 2.6 Out of scope, and why that costs nothing
 
-> **5% fenced.** The **extra-innings placed runner** needs no support. `Base` includes `0`, so a chip appearing on 2nd is an ordinary advance from nowhere, `{ from: 0, to: 2 }`, placed by hand in a baserunning entry of its own (in a plate appearance only the batter leaves base `0`, §2.2). When an earned-run fold needs to know that run is unearned by rule, add `'placed'` to `AdvanceCause`; that is the whole change. **Rule variants** (seven-inning doubleheaders, mercy rules) get no configuration until one of them actually stops the scorer. Regulation is nine innings, written as a constant.
+> **5% fenced.** The **extra-innings placed runner** needs no support. `Base` includes `0`, so a chip appearing on 2nd is an ordinary advance from nowhere, `{ runner: 0, player, from: 0, to: 2 }`, placed by hand in a baserunning entry of its own (in a plate appearance runner `0` is the batter, §2.2). When an earned-run fold needs to know that run is unearned by rule, add `'placed'` to `AdvanceCause`; that is the whole change. **Rule variants** (seven-inning doubleheaders, mercy rules) get no configuration until one of them actually stops the scorer. Regulation is nine innings, written as a constant.
 >
 > The general test: does the rare case *degrade* the record or *block* it? Nothing here blocks.
 
@@ -327,12 +333,19 @@ A **pure reducer**: deterministic, no side effects, no database, no network, no 
 
 ```typescript
 interface FoldResult { state: GameState; issues: Issue[] }   // issues in log order
-interface EntryResult extends FoldResult { applied: boolean } // false when the entry was refused
+interface EntryResult extends FoldResult {
+  applied: boolean;              // false when the entry was refused
+  outs: number;                  // the outs a play made
+  scored: (PlayerId | null)[];   // one per run that counted: who scored it
+}
 
 function applyEvent(state: GameState, event: GameEvent): EntryResult;
 
 const { state, issues } = foldLog(log, emptyGame());
+const { folded, issues } = foldEach(log, emptyGame());   // each entry, the state before it, its EntryResult
 ```
+
+`foldEach` is the fold, entry by entry. `foldLog` and every other fold over a log (what each plate appearance was, the two tallies of §4.2) read that one walk, so each reads an entry against the same state before it and the same answer to whether it was applied.
 
 `emptyGame()` takes no arguments. Who is playing comes from the log's first entry.
 
@@ -372,20 +385,25 @@ interface GameState {
 
 ### 4.2 Derivation functions
 
-Pure helpers over a single entry or the state: `deriveResult(pa, batter)`, `isStrikeout(pitches)`, `strikeoutKind(pitches)` (K or ꓘ), `isWalk(pitches, advances, batter)`, `hitType(pa, batter)`, `batterUp(state)`. `batter` is who `batterOf` gives for that plate appearance (who `batterUp` gives, or the first runner from base `0` when no one can be derived), as `playOf` gives it; the helpers read his advances through `batterAdvances`, as the fold does. The UI and the projections call these. Never stored.
+Pure helpers over a single entry or the state: `deriveResult(pa)`, `isStrikeout(pitches)`, `strikeoutKind(pitches)` (K or ꓘ), `isWalk(pitches, advances)`, `hitType(pa)`, `batterUp(state)`, `namedBatter(state)`, `pitcherNow(state)`. The helpers over an entry read the batter's advances, those of runner `0`, through `batterAdvances`, as the fold does; none of them needs to know who he is. The UI and the projections call these. Never stored.
 
-`playsOf(log, start)` gives each plate appearance the fold applies: its `seq`, the batter it was applied for (`batterOf`) and its `deriveResult`. It is the way to ask what each plate appearance was; it reads each result with the batter as he stood at that entry. `playOf(before, pa)` is the same for one plate appearance, sealed or a draft: the state before it and the entry give the batter (`batterOf`) and the result. Code outside the engine asks `playOf`, never `deriveResult` with a batter of its own, which can be the next batter's or no one's.
+`playsOf(log, start)` gives each plate appearance the fold applies: its `seq`, the batter and the pitcher derived for it (`namedBatter` and `pitcherNow` of the state before it) and its `deriveResult`. `playOf(before, pa)` is the same for one plate appearance, sealed or a draft: the entry holds no player, so only the state before it says whose it was. `namedBatter` is the batter a plate appearance is credited to: who is up (`batterUp`), or `null` when no one can be named: the lineup has no one in the slot due up, or he is already a chip on the bases. The fold, `playOf` and the batting tally all ask it, so a play's batter has one answer.
 
 `hitType` is the first base the batter's batted advance reached; a base taken after it on the same play is not part of the hit. `deriveResult` gives `null` when an entry names no result. Sacrifices are not derived in phase 1: telling a bunt or a fly from a ground out needs the fielding credit.
 
-**Batter tallies and pitcher tallies are two separate folds.** The batting fold credits each plate appearance to the batter derived for it. The pitching fold credits each pitch, out, strikeout, walk, hit and run to the pitcher derived for it. Neither reads the other.
+**Batter tallies and pitcher tallies are two separate folds.** The batting fold, `battingTally(log, start)`, credits each plate appearance to the batter derived for it, and each run to the player who scored it. The pitching fold, `pitchingTally(log, start)`, credits each pitch, out, strikeout, walk, hit and run to the pitcher derived for it: the one pitching before the entry it happened in. Neither reads the other; both read `foldEach`. Each gives one line per player, by his id. A plate appearance with no result (still open, or ended by a batter advance whose cause names none: each is an issue, §4.8), is in no batter's line and is no batter faced; one with a result and no batter derivable is in no batter's line, and is a batter faced; a play before the lineup is in no pitcher's. At-bats and runs batted in are not tallied in phase 1: both need the sacrifice.
+
+> **5% fenced.** A run is charged to whoever is pitching when it scores. By rule it belongs to the pitcher who put that runner on base, so a reliever who lets an inherited runner score is charged a run that is the starter's. That bookkeeping (who is responsible for each runner, and how a fielder's choice hands it on) comes with earned runs, which are not phase 1.
 
 ### 4.3 Lineups, substitutions and pitching changes in the fold
 
 - `LINEUP` sets `lineups` and `pitcher` for both sides.
-- `SUB` replaces the occupant of one batting slot. If the outgoing player is on a base, the incoming player takes that base.
+- `SUB` replaces the occupant of one batting slot. If the outgoing player is on a base, the incoming player takes that base. A `SUB` with no `player` is a change of position for whoever holds the slot, and moves no chip; one that names the player who holds the slot comes to the same. A player who only changes position keeps the slot's `uniform` unless the entry gives one; a player coming in has the entry's or none. Only the side at bat has chips on the bases: a `SUB` for the side in the field moves none, whatever the ids. A `SUB` never changes who is pitching, even when the player going out is the pitcher.
 - `PITCHER` sets `pitcher` for one side.
-- A `SUB` or `PITCHER` naming a slot or side that does not exist yields an `Issue`.
+- A `SUB` or `PITCHER` naming a slot or side that does not exist yields an `Issue` and is not applied. A slot exists when the side's lineup, as it stands, has it.
+- A `SUB` naming a player who already holds another slot of that side yields an `Issue` and is not applied: one player in two slots would bat twice round. So does a `SUB` whose incoming player is already a chip on the bases (placed there by hand). Whether a player who has left the game may come back is not checked; the state does not hold who has left.
+- A `SUB` or `PITCHER` before the lineup entry yields an `Issue` and is not applied: there is no slot to take, and a pitcher named then would read as a lineup already folded.
+- Everything after either entry is credited to the player it names, by derivation: no later play holds an id to go stale. That is as true of a `SUB` added to the log two innings late as of one entered on time.
 
 ### 4.4 Force chain — one rule for every landing base
 
@@ -397,11 +415,10 @@ function forceChain(bases: Bases, L: Base): Advance[] {
   const forced: Advance[] = [];
   let floor = L;                        // the highest base a trailing runner must clear
   for (const b of [1, 2, 3] as const) { // ascending: closest to the batter first
-    const runner = bases[b];
-    if (!runner) continue;
+    if (!bases[b]) continue;
     if (b > floor) { floor = b; continue; }   // has a base to hold — NOT forced, do not touch
     const to = Math.min(floor + 1, 4) as Base;
-    forced.push({ runner, from: b, to, cause: 'forced', origin: 'auto' });
+    forced.push({ runner: b, from: b, to, cause: 'forced', origin: 'auto' });
     floor = to;
   }
   return forced;
@@ -454,11 +471,12 @@ The most-tested part of the build.
 - baserunning timing round-trip: a steal on the 2-1 pitch and a pickoff between pitches reconstruct distinctly
 - a log with no leading `LINEUP` yields an issue and does not throw
 - a DH lineup and a pitcher-bats lineup both fold; the pitcher is right in both
-- `SUB`: the batter derived after a pinch hitter is the pinch hitter; a pinch runner takes the base
+- `SUB`: the batter derived after a pinch hitter is the pinch hitter; a pinch runner takes the base; a slot that does not exist is an issue
 - `PITCHER`: outs and strikeouts before and after a change go to the right pitcher
 - derived-context check: for any log, every play's derived half, slot, batter and pitcher are as expected
 - **amend-and-refold:** amend an early entry and assert the whole game after it recomputes, with the expected `Issue` list
-- amend the lineup (swap one player for another) and assert what the fold reports (the open question at the end of §2.2)
+- amend the lineup (swap one player for another): the fold reports no issue, and every play of his is the other player's; a runner placed by hand under the old id is the one issue (§2.2)
+- add a substitution the scorer missed, where it happened: every later play of that slot is the incoming player's, with no other change
 - the reducer never throws, for any entry against any state
 
 ### 4.8 Applying a play
@@ -466,16 +484,16 @@ The most-tested part of the build.
 A plate appearance or a baserunning entry is applied in this order:
 
 1. **What the count gives** (§2.7), if the entry has no advance by the batter from base `0`.
-2. **Whether its runs count.** A run does not count when the third out is the batter's before he reaches first, or a force out (rule 5.08(a)). An entry's advances carry no order between runners, so in the entry that makes the third out, if any out is from base `0` or has cause `forced`, none of its runs count. A batter tagged out after reaching first is written as two advances, `0 → 1` then `1 → OUT`, and does not stop a run. Only the outs that happen are counted: an out refused (its runner is not on its `from` base, or is already out or home in the entry) neither ends the half nor stops a run.
-3. **The advances, lead runner first.** Each runner's advances keep their written order; between runners, the one furthest round goes first, so a run is in before a trailing runner moves. An advance from a base the runner is not on is an issue and is not applied, and so is an advance that sends a runner back to base `0`: he stays where he was. Two runners left on one base is an issue.
-4. **The end of the plate appearance.** A plate appearance that ended moves the batting slot; a baserunning entry never does (§4.5).
+2. **Whether its runs count.** A run does not count when the third out is the batter's before he reaches first, or a force out (rule 5.08(a)). An entry's advances carry no order between runners, so in the entry that makes the third out, if any out is from base `0` or has cause `forced`, none of its runs count. A batter tagged out after reaching first is written as two advances, `0 → 1` then `1 → OUT`, and does not stop a run. Only the outs that happen are counted: an out refused (no one was on its runner's base, its runner is not on its `from` base, or is already out or home in the entry) neither ends the half nor stops a run.
+3. **The advances, lead runner first.** Each runner's advances keep their written order; between runners, the one furthest round goes first, so a run is in before a trailing runner moves. Each advance moves the chip its `runner` names (§2.2). An advance for a runner from a base that was empty when the entry began, one from a base its runner is not on at that point in the entry, and one for a runner already out or home in the entry are issues and are not applied, and so is an advance that sends a runner back to base `0`: he stays where he was. Two runners left on one base is an issue.
+4. **The end of the plate appearance.** A plate appearance that ended moves the batting slot; a baserunning entry never does (§4.5). Any advance by the batter from base `0` ends it. When that advance names no result (`deriveResult` gives `null`: he reached base by a cause other than `batted`, `error` or `fielderschoice`, with no `hbp` flag, three strikes or four balls), the entry is applied and is an issue, since no tally can credit it.
 5. **The end of the half and of the game.** The third out clears the bases, resets the count and moves to the next half. After the top of the ninth or later with the home side ahead, or the bottom of the ninth or later not tied, the prompt is `end-game` and no half follows.
 
 **Walk-off.** In the bottom of the ninth or later, the run that puts the home side ahead ends the game: the play's later advances are not applied, except on a home run by the batter (`hitType` 4), where every runner scores. The batter's out before first still counts: it came before the run, as on a fly ball caught with the runner tagging from third. Any entry after the end of the game is an issue.
 
-**What the fold cannot use.** The log comes back from the store as JSON. Before an entry is folded its shape is checked (`engine/src/shape.ts`): its id and `seq`; a lineup's teams, pitchers and batting orders; a play's advances, each with a runner, its `from` and `to` among the bases or `OUT`, and a known cause, origin and flags; a plate appearance's pitches, each of a known outcome; a substitution's side, batting slot and player, and a pitching change's side and pitcher. An entry without that shape, or of no known kind, is an issue and is not applied. The same entry (the same string id) in the log twice is reported and folded once; an entry with no string id is never taken for a repeat, and the shape check reports it; two entries with string ids sharing a `seq` are both folded, in the order given, with an issue naming both. When one id comes twice with different content, the first in the log as it was read is folded; the store cannot hold both (§7, `events.id` is its key), so the fold does not choose between them. A `seq` is a whole number from 1. An entry with no such `seq` (none, 0, a negative number or a fraction) cannot be put in order: it is reported, with `seq` 0 (and an `eventId` of `''` when it has no id either), and the rest are folded. Each list a stored value is checked against (the outcomes, causes, flags, origins, sides) is the one its type is read from. A lineup entry with a batting order of other than nine is applied as it stands, with an issue on the entry, so the game can be scored on while it is corrected. A play whose batter cannot be derived (the lineup has no one in his slot) is an issue; the count's out still stands. A play comes before the lineup only when no lineup entry has been folded, whatever its batting orders held.
+**What the fold cannot use.** The log comes back from the store as JSON. Before an entry is folded its shape is checked (`engine/src/shape.ts`): its id and `seq`; a lineup's teams, pitchers and batting orders; a play's advances, each with a runner from `0` to `3`, its `from` and `to` among the bases or `OUT`, and a known cause, origin and flags; a `player` on the advance of a placed runner (runner `0` in a baserunning entry) and on no other; a plate appearance's pitches, each of a known outcome; a substitution's side and batting slot, its position among the ten a `Position` can be, and its player where it names one, and a pitching change's side and pitcher. An entry without that shape, or of no known kind, is an issue and is not applied. The same entry (the same string id) in the log twice is reported and folded once; an entry with no string id is never taken for a repeat, and the shape check reports it; two entries with string ids sharing a `seq` are both folded, in the order given, with an issue naming both. When one id comes twice with different content, the first in the log as it was read is folded; the store cannot hold both (§7, `events.id` is its key), so the fold does not choose between them. A `seq` is a whole number from 1. An entry with no such `seq` (none, 0, a negative number or a fraction) cannot be put in order: it is reported, with `seq` 0 (and an `eventId` of `''` when it has no id either), and the rest are folded. Each list a stored value is checked against (the outcomes, causes, flags, origins, sides) is the one its type is read from. A lineup entry with a batting order of other than nine is applied as it stands, with an issue on the entry, so the game can be scored on while it is corrected. A play whose batter cannot be derived (the lineup has no one in his slot) is an issue; his out still stands and his run still counts, as the entry says, and he is put on no base, since a base holds a player. A play comes before the lineup only when no lineup entry has been folded, whatever its batting orders held.
 
-**Refused or applied.** `applyEvent` says whether it folded the entry (`applied`): an entry of the wrong shape or no known kind, one after the end of the game, a second lineup and, until task `03`, a substitution or pitching change are refused; a play before the lineup or with no batter derivable is applied, with its issue. Every refusal is made in `applyEvent`, and `playsOf` lists only the plate appearances it applied. `foldLog` returns its issues in log order, whichever step found them; those with no place in the log (`seq` 0) come first.
+**Refused or applied.** `applyEvent` says whether it folded the entry (`applied`): an entry of the wrong shape or no known kind, one after the end of the game, a second lineup, and a substitution or pitching change before the lineup or for a slot the lineup does not have (§4.3) and a substitution naming a player in another slot or already on a base are refused; a play before the lineup, with no batter derivable, ended with no result, whose batter is already on a base, or placing a runner who is not in the lineup is applied, with its issue. Every refusal is made in `applyEvent`, and `playsOf` lists only the plate appearances it applied. `foldLog` returns its issues in log order, whichever step found them; those with no place in the log (`seq` 0) come first.
 
 > **5% fenced.** A run stolen home on the pitch that is strike three for the third out counts, though by rule it does not: the baserunning entry is folded before the plate appearance it belongs to. If it comes up, the fold holds back the runs of a baserunning entry on the pitch until that plate appearance ends.
 >

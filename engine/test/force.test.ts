@@ -32,7 +32,7 @@ for (const [occupied, byLanding] of Object.entries(expected)) {
       const moves = forced.map(advance => `${advance.from}→${advance.to}`).join(' ');
       assert.equal(moves, byLanding[landing]);
       for (const advance of forced) {
-        assert.equal(advance.runner, `r${advance.from}`);
+        assert.equal(advance.runner, advance.from); // the chip is named by the base it held
         assert.equal(advance.cause, 'forced');
         assert.equal(advance.origin, 'auto');
       }

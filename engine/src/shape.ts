@@ -5,7 +5,7 @@
 // read; the fielding credit, which nothing reads yet, is not.
 
 import { PITCH_OUTCOMES } from './count.ts';
-import { ADVANCE_CAUSES, ADVANCE_FLAGS, ORIGINS, SIDES, type GameEvent } from './entries.ts';
+import { ADVANCE_CAUSES, ADVANCE_FLAGS, ORIGINS, POSITIONS, RUNNERS, SIDES, type GameEvent } from './entries.ts';
 
 const BASES: readonly unknown[] = [0, 1, 2, 3, 4];
 
@@ -33,13 +33,18 @@ export function shapeProblem(entry: unknown): string | null {
     case 'LINEUP':
       return teamProblem(entry.away, 'away') ?? teamProblem(entry.home, 'home');
     case 'PA':
-      return advancesProblem(entry.advances) ?? pitchesProblem(entry.pitches);
+      return advancesProblem(entry.advances, 'PA') ?? pitchesProblem(entry.pitches);
     case 'BR':
-      return advancesProblem(entry.advances);
+      return advancesProblem(entry.advances, 'BR');
     case 'SUB':
       if (!oneOf(SIDES, entry.side)) return `the substitution is for no side: ${shown(entry.side)}`;
       if (!Number.isInteger(entry.slot)) return 'the substitution names no batting slot';
-      if (typeof entry.player !== 'string') return 'the substitution names no player';
+      // No player is a change of position for whoever holds the slot (§2.1).
+      if (entry.player !== undefined && typeof entry.player !== 'string') {
+        return `the substitution's player is not a player id: ${shown(entry.player)}`;
+      }
+      // The position is all a change of position says, and the fold writes it into the lineup.
+      if (!oneOf(POSITIONS, entry.position)) return `the substitution is to no position: ${shown(entry.position)}`;
       return null;
     case 'PITCHER':
       if (!oneOf(SIDES, entry.side)) return `the pitching change is for no side: ${shown(entry.side)}`;
@@ -65,11 +70,29 @@ function teamProblem(team: unknown, side: string): string | null {
   return null;
 }
 
-function advancesProblem(advances: unknown): string | null {
+// How an issue names the chip an advance moves: a placed runner by his id, the batter,
+// or a runner by the base he held when the entry began.
+export function runnerName(advance: { runner?: unknown; player?: unknown }): string {
+  if (typeof advance.player === 'string') return advance.player;
+  if (advance.runner === 0) return 'the batter';
+  return `the runner from ${['first', 'second', 'third'][(advance.runner as number) - 1]}`;
+}
+
+// A runner is named by a player id in one case only: placed by hand from base 0 in a
+// baserunning entry (§2.6). There he must be named, since no base and no slot says who he
+// is; anywhere else an id would be a second answer to what the fold derives (§2.2).
+function advancesProblem(advances: unknown, kind: 'PA' | 'BR'): string | null {
   if (!Array.isArray(advances)) return 'the entry has no list of advances';
   for (const advance of advances) {
-    if (!isObject(advance) || typeof advance.runner !== 'string') return 'an advance names no runner';
-    const whose = `${advance.runner}'s advance`;
+    if (!isObject(advance) || !oneOf(RUNNERS, advance.runner)) {
+      return `an advance names no runner: ${shown(isObject(advance) ? advance.runner : advance)}`;
+    }
+    const placed = kind === 'BR' && advance.runner === 0;
+    if (placed && typeof advance.player !== 'string') return 'a runner placed from base 0 is not named';
+    if (!placed && advance.player !== undefined) {
+      return `only a runner placed by hand in a baserunning entry is named: ${shown(advance.player)}`;
+    }
+    const whose = `the advance of ${runnerName(advance)}`;
     if (!oneOf(BASES, advance.from)) return `${whose} is from no base: ${shown(advance.from)}`;
     if (!oneOf(BASES, advance.to) && advance.to !== 'OUT') return `${whose} is to no base: ${shown(advance.to)}`;
     if (!oneOf(ADVANCE_CAUSES, advance.cause)) return `${whose} has no known cause: ${shown(advance.cause)}`;

@@ -10,7 +10,7 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [00-skeleton-and-documentation](../tasks/00-skeleton-and-documentation.md) — Skeleton and documentation · done
 - [01-toolchain-green](../tasks/01-toolchain-green.md) — Toolchain green · done
 - [02-engine-plays-and-the-fold](../tasks/02-engine-plays-and-the-fold.md) — Engine: plays and the fold · done
-- [03-engine-substitutions-and-pitchers](../tasks/03-engine-substitutions-and-pitchers.md) — Engine: substitutions and pitchers
+- [03-engine-substitutions-and-pitchers](../tasks/03-engine-substitutions-and-pitchers.md) — Engine: substitutions and pitchers · done
 - [04-engine-validation-and-reconciliation](../tasks/04-engine-validation-and-reconciliation.md) — Engine: validation and reconciliation
 - [05-a-real-game-through-the-engine](../tasks/05-a-real-game-through-the-engine.md) — A real game through the engine
 - [06-choose-the-phone-framework](../tasks/06-choose-the-phone-framework.md) — Choose the phone framework

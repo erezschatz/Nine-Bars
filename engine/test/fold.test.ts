@@ -10,10 +10,11 @@ const noOne = { 1: null, 2: null, 3: null };
 // ── the lineup ──────────────────────────────────────────────────
 
 test('a log that does not start with a lineup gives an issue and is still folded to the end', () => {
-  const { state, issues } = fold(strikeout(), pa('b', adv('x', 0, 1)));
+  const { state, issues } = fold(strikeout(), pa('b', adv(0, 0, 1)));
   assert.deepEqual(issues[0], { eventId: 'e1', seq: 1, message: 'no lineup entry comes before this play' });
   assert.equal(state.outs, 1);
-  assert.equal(state.bases[1], 'x');
+  // With no lineup no one can be named as the batter, so his single puts no one on first.
+  assert.deepEqual(state.bases, noOne);
 });
 
 test('a DH lineup and a lineup whose pitcher bats both fold, with the pitcher right in both', () => {
@@ -84,9 +85,9 @@ test('a bases-loaded walk scores the runner from third through the forces the dr
   const { state, issues } = fold(
     lineup(),
     pa('bbbb'),
-    pa('bbbb', adv('a1', 1, 2, 'forced', forced)),
-    pa('bbbb', adv('a1', 2, 3, 'forced', forced), adv('a2', 1, 2, 'forced', forced)),
-    pa('bbbb', adv('a1', 3, 4, 'forced', forced), adv('a2', 2, 3, 'forced', forced), adv('a3', 1, 2, 'forced', forced)),
+    pa('bbbb', adv(1, 1, 2, 'forced', forced)),
+    pa('bbbb', adv(2, 2, 3, 'forced', forced), adv(1, 1, 2, 'forced', forced)),
+    pa('bbbb', adv(3, 3, 4, 'forced', forced), adv(2, 2, 3, 'forced', forced), adv(1, 1, 2, 'forced', forced)),
   );
   assert.deepEqual(issues, []);
   assert.deepEqual(state.score, { away: 1, home: 0 });
@@ -99,18 +100,18 @@ test('a walk with first base taken and no force stored is an issue, not a silent
 });
 
 test('a dropped third strike: the batter\'s advance overrides the strikeout\'s out', () => {
-  const reached = fold(lineup(), pa('ccs', adv('a1', 0, 1, 'defensive-miscue'))).state;
+  const reached = fold(lineup(), pa('ccs', adv(0, 0, 1, 'defensive-miscue'))).state;
   assert.equal(reached.outs, 0);
   assert.equal(reached.bases[1], 'a1');
   assert.equal(batterUp(reached), 'a2');
 
   // Thrown out at first: one out, not the strikeout's out and another.
-  const thrownOut = fold(lineup(), pa('ccs', adv('a1', 0, 'OUT'))).state;
+  const thrownOut = fold(lineup(), pa('ccs', adv(0, 0, 'OUT'))).state;
   assert.equal(thrownOut.outs, 1);
 });
 
 test('a hit batter takes first even with four balls entered', () => {
-  const { state, issues } = fold(lineup(), pa('bbbb', adv('a1', 0, 1, 'forced', { flags: ['hbp'] })));
+  const { state, issues } = fold(lineup(), pa('bbbb', adv(0, 0, 1, 'forced', { flags: ['hbp'] })));
   assert.deepEqual(issues, []);
   assert.equal(state.bases[1], 'a1');
 });
@@ -122,10 +123,10 @@ test('a third out on the bases leaves the slot, and the same batter leads off ne
     lineup(),
     strikeout(),
     strikeout(),
-    pa('b', adv('a3', 0, 1)),
+    pa('b', adv(0, 0, 1)),
     // a4 is up at 2-1 when a3 is caught stealing on the next pitch. a4's draft is
     // never sealed: the log has no plate appearance for him.
-    br(3, true, adv('a3', 1, 'OUT', 'caught')),
+    br(3, true, adv(1, 1, 'OUT', 'caught')),
   );
   assert.deepEqual(issues, []);
   assert.deepEqual(state.half, { inning: 1, side: 'bottom' });
@@ -144,9 +145,9 @@ test('a run crossing on an inning-ending double play does not count', () => {
   const { state } = fold(
     lineup(),
     strikeout(),
-    pa('', adv('a2', 0, 3)),
-    pa('', adv('a3', 0, 1)),
-    pa('', adv('a4', 0, 'OUT'), adv('a3', 1, 'OUT', 'forced'), adv('a2', 3, 4, 'discretionary')),
+    pa('', adv(0, 0, 3)),
+    pa('', adv(0, 0, 1)),
+    pa('', adv(0, 0, 'OUT'), adv(1, 1, 'OUT', 'forced'), adv(3, 3, 4, 'discretionary')),
   );
   assert.deepEqual(state.score, { away: 0, home: 0 });
   assert.deepEqual(state.half, { inning: 1, side: 'bottom' });
@@ -157,8 +158,8 @@ test('a run that scores before a batter is tagged out past first, for the third 
     lineup(),
     strikeout(),
     strikeout(),
-    pa('', adv('a3', 0, 3)),
-    pa('', adv('a4', 0, 1), adv('a4', 1, 'OUT', 'discretionary'), adv('a3', 3, 4, 'discretionary')),
+    pa('', adv(0, 0, 3)),
+    pa('', adv(0, 0, 1), adv(0, 1, 'OUT', 'discretionary'), adv(3, 3, 4, 'discretionary')),
   );
   assert.deepEqual(state.score, { away: 1, home: 0 });
   assert.deepEqual(state.half, { inning: 1, side: 'bottom' });
@@ -172,10 +173,10 @@ test('a walk-off stops the advances after the winning run, and the prompt reads 
     ...quietInnings(8),
     ...quietHalf(),
     // Eight bottom halves of three strikeouts leave the home side at slot 7.
-    pa('', adv('h7', 0, 2)),
+    pa('', adv(0, 0, 2)),
     // A single with the batter taking second on the throw, written batter first: the
     // runner from second is home before the batter moves, and the game is over then.
-    pa('', adv('h8', 0, 1), adv('h8', 1, 2, 'discretionary'), adv('h7', 2, 4, 'discretionary')),
+    pa('', adv(0, 0, 1), adv(0, 1, 2, 'discretionary'), adv(2, 2, 4, 'discretionary')),
   );
   assert.deepEqual(issues, []);
   assert.deepEqual(state.score, { away: 0, home: 1 });
@@ -193,8 +194,8 @@ test('a walk-off home run scores every runner', () => {
     lineup(),
     ...quietInnings(8),
     ...quietHalf(),
-    pa('', adv('h7', 0, 1)),
-    pa('', adv('h8', 0, 4), adv('h7', 1, 4, 'forced', { origin: 'auto' })),
+    pa('', adv(0, 0, 1)),
+    pa('', adv(0, 0, 4), adv(1, 1, 4, 'forced', { origin: 'auto' })),
   );
   assert.deepEqual(state.score, { away: 0, home: 2 });
   assert.equal(state.prompt, 'end-game');
@@ -204,7 +205,7 @@ test('a nine-inning game with the home side ahead ends without a bottom of the n
   const { state, issues } = fold(
     lineup(),
     ...quietHalf(),
-    pa('', adv('h1', 0, 4)),
+    pa('', adv(0, 0, 4)),
     ...quietHalf(),
     ...quietInnings(7),
     ...quietHalf(),
@@ -217,7 +218,7 @@ test('a nine-inning game with the home side ahead ends without a bottom of the n
 });
 
 test('the away side ahead after the bottom of the ninth ends the game', () => {
-  const { state } = fold(lineup(), pa('', adv('a1', 0, 4)), ...quietHalf(), ...quietHalf(), ...quietInnings(8));
+  const { state } = fold(lineup(), pa('', adv(0, 0, 4)), ...quietHalf(), ...quietHalf(), ...quietInnings(8));
   assert.equal(state.prompt, 'end-game');
   assert.deepEqual(state.half, { inning: 9, side: 'bottom' });
 });
@@ -233,15 +234,15 @@ test('a tie after nine goes to the tenth', () => {
 test('a steal on the pitch and a pickoff between pitches come back out of the log distinct', () => {
   const steal = logOf(
     lineup(),
-    pa('', adv('a1', 0, 1)),
-    br(3, true, adv('a1', 1, 2, 'stolen')),
-    pa('bcbcb', adv('a2', 0, 'OUT')),
+    pa('', adv(0, 0, 1)),
+    br(3, true, adv(1, 1, 2, 'stolen')),
+    pa('bcbcb', adv(0, 0, 'OUT')),
   );
   const pickoff = logOf(
     lineup(),
-    pa('', adv('a1', 0, 1)),
-    br(3, false, adv('a1', 1, 'OUT', 'caught')),
-    pa('bcbcb', adv('a2', 0, 'OUT')),
+    pa('', adv(0, 0, 1)),
+    br(3, false, adv(1, 1, 'OUT', 'caught')),
+    pa('bcbcb', adv(0, 0, 'OUT')),
   );
   // Through JSON, as the store keeps an entry's payload.
   const stored = (log: GameEvent[]): GameEvent[] => JSON.parse(JSON.stringify(log));
@@ -264,34 +265,17 @@ test('a steal on the pitch and a pickoff between pitches come back out of the lo
 });
 
 test('an advance from a base the runner is not on gives an issue and is not applied', () => {
-  const { state, issues } = fold(lineup(), br(0, false, adv('a1', 1, 2, 'stolen')));
-  assert.deepEqual(issues.map(issue => issue.message), ['a1 is not on first']);
+  const { state, issues } = fold(lineup(), br(0, false, adv(1, 1, 2, 'stolen')));
+  assert.deepEqual(issues.map(issue => issue.message), ['no one was on first when the play began']);
   assert.deepEqual(state.bases, noOne);
+
+  // a1 is on first; an advance of his written as from second is refused, and he stays.
+  const wrong = fold(lineup(), pa('', adv(0, 0, 1)), br(0, false, adv(1, 2, 3, 'stolen')));
+  assert.deepEqual(wrong.issues.map(issue => issue.message), ['the runner from first is not on second']);
+  assert.deepEqual(wrong.state.bases, { 1: 'a1', 2: null, 3: null });
 });
 
 // ── plays the review turned up ──────────────────────────────────
-
-test('in a plate appearance only the batter leaves base 0', () => {
-  // A runner from base 0 who is not at bat is not applied; the count decides for a1.
-  const k = fold(lineup(), pa('ccc', adv('a5', 0, 2, 'discretionary')));
-  assert.deepEqual(k.issues.map(issue => issue.message), ['a5 leaves base 0, but a1 is at bat']);
-  assert.equal(k.state.outs, 1);
-  assert.deepEqual(k.state.bases, noOne);
-
-  const walk = fold(lineup(), pa('bbbb', adv('a5', 0, 2, 'discretionary')));
-  assert.equal(walk.state.bases[1], 'a1');
-  assert.equal(walk.state.bases[2], null);
-
-  // The batter's own advance is still applied beside the stray one.
-  const single = fold(lineup(), pa('', adv('a5', 0, 2, 'discretionary'), adv('a1', 0, 1)));
-  assert.equal(single.issues.length, 1);
-  assert.deepEqual(single.state.bases, { 1: 'a1', 2: null, 3: null });
-
-  // A runner placed by hand in a baserunning entry is folded with no issue.
-  const placed = fold(lineup(), br(0, false, adv('a9', 0, 2, 'discretionary')));
-  assert.deepEqual(placed.issues, []);
-  assert.equal(placed.state.bases[2], 'a9');
-});
 
 test('a lineup without nine batters is said on its entry, and a play whose batter cannot be derived says so', () => {
   const short = { ...lineup(), away: { batting: team('a').slice(0, 8), pitcher: 'ap' } };
@@ -323,9 +307,9 @@ test('a walk-off on a fly ball counts the batter\'s out that came before the run
     lineup(),
     ...quietInnings(8),
     ...quietHalf(),
-    pa('', adv('h7', 0, 3)),
+    pa('', adv(0, 0, 3)),
     // h8's fly ball is caught, and h7 tags and scores: written batter first.
-    pa('', adv('h8', 0, 'OUT'), adv('h7', 3, 4, 'discretionary')),
+    pa('', adv(0, 0, 'OUT'), adv(3, 3, 4, 'discretionary')),
   );
   assert.deepEqual(issues, []);
   assert.deepEqual(state.score, { away: 0, home: 1 });
@@ -338,9 +322,9 @@ test('a dropped third strike that scores the batter is no walk-off home run', ()
     lineup(),
     ...quietInnings(8),
     ...quietHalf(),
-    pa('', adv('h7', 0, 2)),
+    pa('', adv(0, 0, 2)),
     // Strike three gets away; h7 scores and the ball is thrown away, h8 comes round.
-    pa('ccs', adv('h8', 0, 4, 'batted'), adv('h7', 2, 4, 'defensive-miscue')),
+    pa('ccs', adv(0, 0, 4, 'batted'), adv(2, 2, 4, 'defensive-miscue')),
   );
   assert.deepEqual(state.score, { away: 0, home: 1 });
   assert.equal(state.prompt, 'end-game');
@@ -351,34 +335,34 @@ test('a runner sent to third by the force chain and tagged out there, as the sco
     lineup(),
     strikeout(),
     strikeout(),
-    pa('', adv('a3', 0, 1)),
-    pa('bbbb', adv('a3', 1, 2, 'forced', { origin: 'auto' })),
+    pa('', adv(0, 0, 1)),
+    pa('bbbb', adv(1, 1, 2, 'forced', { origin: 'auto' })),
     // a5 doubles; a4 is sent from first to third, a3 scores from second, and a4 is tagged
     // out at third: the scorer's out, with the scorer's cause, after the run crossed.
-    pa('', adv('a5', 0, 2), adv('a4', 1, 'OUT', 'discretionary'), adv('a3', 2, 4, 'forced', { origin: 'auto' })),
+    pa('', adv(0, 0, 2), adv(1, 1, 'OUT', 'discretionary'), adv(2, 2, 4, 'forced', { origin: 'auto' })),
   );
   assert.deepEqual(state.score, { away: 1, home: 0 });
   assert.deepEqual(state.half, { inning: 1, side: 'bottom' });
 });
 
 test('an out that is refused neither ends the half nor cancels the run that crosses', () => {
-  // Two out, a1 on third and no one on second. The out recorded at second is for a runner
-  // who is not there: it is refused, the outs stay at two, and a1's run counts.
+  // Two out, a1 on third and no one on second. The out recorded for the runner from second
+  // names no one: it is refused, the outs stay at two, and a1's run counts.
   const { state, issues } = fold(
-    lineup(), pa('', adv('a1', 0, 3)), strikeout(), strikeout(),
-    pa('', adv('a4', 0, 1), adv('a9', 2, 'OUT', 'forced'), adv('a1', 3, 4)),
+    lineup(), pa('', adv(0, 0, 3)), strikeout(), strikeout(),
+    pa('', adv(0, 0, 1), adv(2, 2, 'OUT', 'forced'), adv(3, 3, 4)),
   );
-  assert.deepEqual(issues.map(issue => issue.message), ['a9 is not on second']);
+  assert.deepEqual(issues.map(issue => issue.message), ['no one was on second when the play began']);
   assert.equal(state.outs, 2);
   assert.equal(state.score.away, 1);
   assert.deepEqual(state.bases, { 1: 'a4', 2: null, 3: null });
 
   // One runner out twice in an entry: the second out is refused and counts for nothing.
   const twice = fold(
-    lineup(), strikeout(), pa('', adv('a2', 0, 3)), pa('', adv('a3', 0, 2)),
-    pa('', adv('a4', 0, 1), adv('a2', 3, 'OUT', 'forced'), adv('a2', 3, 'OUT', 'forced'), adv('a3', 2, 4)),
+    lineup(), strikeout(), pa('', adv(0, 0, 3)), pa('', adv(0, 0, 2)),
+    pa('', adv(0, 0, 1), adv(3, 3, 'OUT', 'forced'), adv(3, 3, 'OUT', 'forced'), adv(2, 2, 4)),
   );
-  assert.deepEqual(twice.issues.map(issue => issue.message), ['a2 is not on third']);
+  assert.deepEqual(twice.issues.map(issue => issue.message), ['the runner from third is already out or home']);
   assert.equal(twice.state.outs, 2);
   assert.equal(twice.state.score.away, 1);
 });
@@ -387,8 +371,8 @@ test('fenced (§4.8): batter out at first, a run across, the trailing runner tag
   // One out, a1 on third and a3 on first. By rule the run counts if it crossed before the
   // tag; the entry holds no order between runners, so the fold reads the batter's out from
   // base 0 as the third and drops the run, as on a 6-4-3 double play.
-  const setup = [lineup(), pa('', adv('a1', 0, 3)), strikeout(), pa('', adv('a3', 0, 1))];
-  const play = pa('', adv('a4', 0, 'OUT'), adv('a1', 3, 4), adv('a3', 1, 2), adv('a3', 2, 'OUT', 'discretionary'));
+  const setup = [lineup(), pa('', adv(0, 0, 3)), strikeout(), pa('', adv(0, 0, 1))];
+  const play = pa('', adv(0, 0, 'OUT'), adv(3, 3, 4), adv(1, 1, 2), adv(1, 2, 'OUT', 'discretionary'));
   const { state, issues } = fold(...setup, play);
   assert.deepEqual(issues, []);
   assert.equal(state.score.away, 0);
@@ -397,8 +381,8 @@ test('fenced (§4.8): batter out at first, a run across, the trailing runner tag
   // In a tie in the bottom of the ninth the walk-off is missed: the game goes to the tenth.
   const ninth = fold(
     lineup(), ...quietInnings(8), ...quietHalf(),
-    pa('', adv('h7', 0, 3)), strikeout(), pa('', adv('h9', 0, 1)),
-    pa('', adv('h1', 0, 'OUT'), adv('h7', 3, 4), adv('h9', 1, 2), adv('h9', 2, 'OUT', 'discretionary')),
+    pa('', adv(0, 0, 3)), strikeout(), pa('', adv(0, 0, 1)),
+    pa('', adv(0, 0, 'OUT'), adv(3, 3, 4), adv(1, 1, 2), adv(1, 2, 'OUT', 'discretionary')),
   );
   assert.deepEqual(ninth.issues, []);
   assert.equal(ninth.state.score.home, 0);

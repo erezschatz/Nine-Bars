@@ -5,33 +5,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEvent, emptyGame, foldLog, type GameState } from '../src/fold.ts';
 import type { GameEvent } from '../src/entries.ts';
-import { adv, lineup, logOf, pa, strikeout, type Unplaced } from './build.ts';
+import { adv, br, lineup, logOf, pa, place, strikeout, type Unplaced } from './build.ts';
 
 const fold = (...entries: Unplaced<GameEvent>[]) => foldLog(logOf(...entries), emptyGame());
 const noOne = { 1: null, 2: null, 3: null };
 
 test('entries are folded in the order of their seq, not the order of the array', () => {
-  const log = logOf(lineup(), pa('', adv('a1', 0, 2)), pa('', adv('a2', 0, 1), adv('a1', 2, 3, 'discretionary')));
+  const log = logOf(lineup(), pa('', adv(0, 0, 2)), pa('', adv(0, 0, 1), adv(2, 2, 3, 'discretionary')));
   assert.deepEqual(foldLog([...log].reverse(), emptyGame()), foldLog(log, emptyGame()));
 });
 
 test('applying an entry leaves the state it was given as it was', () => {
-  const before: GameState = fold(lineup(), pa('', adv('a1', 0, 1))).state;
+  const before: GameState = fold(lineup(), pa('', adv(0, 0, 1))).state;
   const copy = structuredClone(before);
-  applyEvent(before, { ...pa('', adv('a2', 0, 2), adv('a1', 1, 4, 'discretionary')), id: 'n', seq: 3 });
+  applyEvent(before, { ...pa('', adv(0, 0, 2), adv(1, 1, 4, 'discretionary')), id: 'n', seq: 3 });
   assert.deepEqual(before, copy);
-});
-
-test('substitution and pitching-change entries give an issue until they are folded', () => {
-  const { issues } = foldLog(
-    [
-      ...logOf(lineup()),
-      { id: 's', seq: 2, kind: 'SUB', side: 'away', slot: 1, player: 'a10', position: 'DH' },
-      { id: 'p', seq: 3, kind: 'PITCHER', side: 'home', pitcher: 'h10' },
-    ],
-    emptyGame(),
-  );
-  assert.deepEqual(issues.map(issue => issue.eventId), ['s', 'p']);
 });
 
 test('a stored entry of unknown kind or missing fields gives an issue, and the fold goes on', () => {
@@ -51,15 +39,18 @@ test('a stored entry of the wrong shape gives an issue, and the fold goes on', (
   const broken = [
     { id: 'l', seq: 2, kind: 'LINEUP', home: { batting: [], pitcher: 'h1' } },
     { id: 'n', seq: 3, kind: 'PA', pitches: [], advances: [null] },
-    { id: 'r', seq: 4, kind: 'BR', timing: { pitchesThrown: 0, onPitch: false }, advances: [{ runner: 'a1', from: 0 }] },
-    { id: 'b', seq: 5, kind: 'PA', pitches: [], advances: [{ runner: 'a1', from: 0, to: 5, cause: 'batted', origin: 'human' }] },
+    { id: 'r', seq: 4, kind: 'BR', timing: { pitchesThrown: 0, onPitch: false }, advances: [{ runner: 1, from: 1 }] },
+    { id: 'b', seq: 5, kind: 'PA', pitches: [], advances: [{ runner: 0, from: 0, to: 5, cause: 'batted', origin: 'human' }] },
+    // An advance that names its runner by a player id, as the log did before task 03.
+    { id: 'i', seq: 6, kind: 'PA', pitches: [], advances: [{ runner: 'a1', from: 0, to: 1, cause: 'batted', origin: 'human' }] },
   ] as unknown as GameEvent[];
-  const { state, issues } = foldLog([...logOf(lineup()), ...broken, { ...strikeout(), id: 'z', seq: 6 }], emptyGame());
+  const { state, issues } = foldLog([...logOf(lineup()), ...broken, { ...strikeout(), id: 'z', seq: 7 }], emptyGame());
   assert.deepEqual(issues, [
     { eventId: 'l', seq: 2, message: 'the lineup has no away team' },
-    { eventId: 'n', seq: 3, message: 'an advance names no runner' },
-    { eventId: 'r', seq: 4, message: "a1's advance is to no base: undefined" },
-    { eventId: 'b', seq: 5, message: "a1's advance is to no base: 5" },
+    { eventId: 'n', seq: 3, message: 'an advance names no runner: null' },
+    { eventId: 'r', seq: 4, message: 'the advance of the runner from first is to no base: undefined' },
+    { eventId: 'b', seq: 5, message: 'the advance of the batter is to no base: 5' },
+    { eventId: 'i', seq: 6, message: 'an advance names no runner: "a1"' },
   ]);
   assert.equal(state.outs, 1);
   assert.deepEqual(Object.keys(state.bases), ['1', '2', '3']);
@@ -100,7 +91,7 @@ test('an entry with no place in the log is reported, and the rest are folded in 
 });
 
 test('an advance with no known cause, origin or flags gives an issue and its entry is not applied', () => {
-  const advance = { runner: 'a1', from: 0, to: 1, cause: 'batted', origin: 'human' };
+  const advance = { runner: 0, from: 0, to: 1, cause: 'batted', origin: 'human' };
   const entries = [
     { id: 'c', seq: 2, kind: 'PA', pitches: [], advances: [{ ...advance, cause: undefined }] },
     { id: 'f', seq: 3, kind: 'PA', pitches: [], advances: [{ ...advance, cause: 'force' }] },
@@ -110,11 +101,11 @@ test('an advance with no known cause, origin or flags gives an issue and its ent
   ] as unknown as GameEvent[];
   const { state, issues } = foldLog([...logOf(lineup()), ...entries], emptyGame());
   assert.deepEqual(issues.map(issue => issue.message), [
-    "a1's advance has no known cause: undefined",
-    'a1\'s advance has no known cause: "force"',
-    'a1\'s advance has no known origin: "machine"',
-    "a1's advance has flags that are not known flags: 1",
-    'a1\'s advance has flags that are not known flags: "hbp"',
+    "the advance of the batter has no known cause: undefined",
+    'the advance of the batter has no known cause: "force"',
+    'the advance of the batter has no known origin: "machine"',
+    "the advance of the batter has flags that are not known flags: 1",
+    'the advance of the batter has flags that are not known flags: "hbp"',
   ]);
   assert.deepEqual(state.bases, noOne);
 });
@@ -190,10 +181,32 @@ test('applying an entry says whether it was folded: refused or applied, with or 
 });
 
 test('a seq that is not a whole number from 1 gives the entry no place: it is reported and not folded', () => {
-  const misplaced = [0, -3, 1.5].map(seq => ({ ...pa('', adv('a1', 0, 1)), id: `m${seq}`, seq }));
+  const misplaced = [0, -3, 1.5].map(seq => ({ ...pa('', adv(0, 0, 1)), id: `m${seq}`, seq }));
   const { state, issues } = foldLog([...logOf(lineup()), ...misplaced] as GameEvent[], emptyGame());
   assert.deepEqual(issues, ['m0', 'm-3', 'm1.5'].map(eventId => ({
     eventId, seq: 0, message: 'the entry has no place in the log: its seq is not a whole number from 1',
   })));
   assert.deepEqual(state.bases, noOne);
+});
+
+test('a runner placed by hand is the one advance that names a player, and only in a baserunning entry', () => {
+  const placed = fold(lineup(), br(0, false, place('a9', 2)));
+  assert.deepEqual(placed.issues, []);
+  assert.equal(placed.state.bases[2], 'a9');
+
+  // Two placed in one entry are told apart by their ids.
+  const two = fold(lineup(), br(0, false, place('a8', 1), place('a9', 2)));
+  assert.deepEqual(two.issues, []);
+  assert.deepEqual(two.state.bases, { 1: 'a8', 2: 'a9', 3: null });
+
+  // In a plate appearance runner 0 is the batter, whoever is up: an id there is refused,
+  // and so is one on a runner a base already names, or a placed runner with none.
+  const named = { ...place('a5', 2) };
+  const messages = (...entries: Unplaced<GameEvent>[]) => fold(lineup(), ...entries).issues.map(issue => issue.message);
+  assert.deepEqual(messages(pa('ccc', named)), ['only a runner placed by hand in a baserunning entry is named: "a5"']);
+  assert.deepEqual(messages(br(0, false, { ...named, runner: 1, from: 1 })), [
+    'only a runner placed by hand in a baserunning entry is named: "a5"',
+  ]);
+  assert.deepEqual(messages(br(0, false, adv(0, 0, 2, 'discretionary'))), ['a runner placed from base 0 is not named']);
+  assert.equal(fold(lineup(), pa('ccc', named)).state.outs, 0);
 });

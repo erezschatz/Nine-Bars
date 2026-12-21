@@ -452,3 +452,133 @@ Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the
 **Why** — The design reader's read after the last read's fixes found the play unfenced; the developer chose to fence it.
 
 Source: [tasks/02-engine-plays-and-the-fold.md](../tasks/02-engine-plays-and-the-fold.md)
+
+## D55 · 2026-12-20 · An advance names its chip by the base it held, and stores no player
+
+**Decision** — `Advance.runner` is `0`, `1`, `2` or `3`: the base the chip held when the entry began, `0` for a chip on no base (the batter, in a plate appearance). It keeps that name for the whole entry. No advance stores who the runner is, but for a placed runner (the next decision): the fold takes the runner from whoever holds the base and the batter from who is up. The developer chose this, asked on 2026-12-20 with both ways laid out.
+**Rejected** — Keeping the player id in every advance, with a rewrite of the id through the later entries whenever a lineup entry is corrected or a substitution is added late; the engine would have had a function to do the rewrite. Naming the chip only by the `from` of each advance, with no `runner` at all: a single with the runner from first going to second, and a single with the batter taking second on the throw, would both read `0 → 1, 1 → 2`.
+**Why** — The amend-the-lineup test, the judge §2.2 named. With the id stored, swapping one player for another in the lineup entry left every advance of his naming the old id: an issue on each, or a rewrite of many entries, which is the bookkeeping §2.1 removed for the inning, the slot, the batter and the pitcher. With no id, the amended lineup folds with no issue and every play of his is the other player's; so does a substitution the scorer missed and added where it happened. The id was never the scorer's fact: the scorer moves the chip on first, and the app read who that was from the lineup. Given up: after an amendment an advance follows whoever now holds its base, with no issue to say it is someone else. A log stored in the old shape is refused entry by entry (`an advance names no runner: "a1"`); no store exists yet to hold one. In a plate appearance runner `0` is the batter by construction, so the stray runner from base `0` of D32 cannot be written, and the derivations no longer need the batter's id that D34 gave them: `deriveResult(pa)`, `hitType(pa)`, `isWalk(pitches, advances)`, `isHitByPitch(advances)`, `batterAdvances(advances)`.
+Supersedes: D32, D34
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D56 · 2026-12-20 · A runner placed by hand is the one advance that names a player
+
+**Decision** — A placed runner's advances carry `player`, with `runner: 0`, in a baserunning entry. The shape check refuses a baserunning advance of runner `0` with no `player`, and a `player` anywhere else: on the batter in a plate appearance, or on a runner a base names. Two runners placed in one entry are told apart by their ids.
+**Rejected** — A new entry kind for placing a runner. Ignoring a `player` where the fold does not need one.
+**Why** — No base and no batting slot says who a placed runner is, so the id is the scorer's fact there and nowhere else. A `player` the fold does not read would be a second answer to what it derives, and one that goes stale; refusing it keeps the log saying one thing.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D57 · 2026-12-20 · A batter no one can name is put on no base; his out and his run stand
+
+**Decision** — When the lineup has no one in the slot due up, the plate appearance still gets its issue, the batter's out still counts and his run still scores, and he is put on no base. `playOf` and `playsOf` give his `batter` as `null`; `EntryResult.scored` holds `null` for his run; neither tally credits him. This replaces the last sentence of D32 and the `batterOf` of D44 and D52, which took the first runner from base `0` for the batter: the entry no longer holds an id to take. The rest of D44 and D52 stands: `playsOf` lists what each plate appearance was, and `playOf` asks it with the state before the entry.
+**Rejected** — A placeholder id on the base, which the tallies and every later fold would have to know to skip. Dropping the out or the run of a batter with no name.
+**Why** — A base holds a player (`Bases` is an id or null), and D33 already has a walk there placing nobody. The out and the run are in the entry whoever batted, so the half ends and the score stands where the scorer saw them; the missing batter is a lineup problem, said on the lineup entry (D49) and on the play.
+Supersedes: D44, D52
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D58 · 2026-12-20 · A substitution or pitching change needs a lineup, and a slot the lineup has
+
+**Decision** — `applyEvent` refuses, with an issue, a `SUB` or `PITCHER` entry folded before any lineup entry, and a `SUB` whose slot is not one the side's lineup has as it stands (slot 9 of a lineup of eight is refused). A side that does not exist is the shape check's, as before. A `SUB` never changes who is pitching.
+**Rejected** — Applying a pitching change before the lineup: D37 reads a named pitcher as a lineup folded, so the lineup entry after it would have been refused as a second one. Accepting any slot from 1 to 9 whatever the lineup holds.
+**Why** — Before the lineup there is no slot to take and no pitcher to relieve. The slot test reads the lineup as it stands, so it needs no second rule for a short lineup.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D59 · 2026-12-20 · The tallies read one walk of the fold, which says what each play did
+
+**Decision** — `foldEach(log, start)` gives each entry of the log with the state before it and its `EntryResult`; `foldLog`, `playsOf`, `battingTally` and `pitchingTally` all read it. `EntryResult` also carries `outs`, the outs the play made, and `scored`, who scored each run that counted. The two tallies are `engine/src/batting.ts` and `engine/src/pitching.ts`; neither imports the other.
+**Rejected** — Each tally stepping `applyEvent` in a loop of its own. Working out a play's outs and runs from the difference between two states: a third out resets the outs, and the score does not say who scored. One function returning both tallies.
+**Why** — The outs and runs a tally counts must be the ones the fold applied: a refused out, a run cancelled on the third out and the advances a walk-off stops are decided in one place. Two files with no import between them is the plainest way to keep §4.2's rule that neither tally reads the other.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D60 · 2026-12-20 · A run is charged to whoever is pitching when it scores
+
+**Decision** — The pitching tally charges a run to the pitcher derived for the entry it scores in. §4.2 fences the inherited runner.
+**Rejected** — Charging each run to the pitcher who put that runner on base, as rule 9.16(g) has it.
+**Why** — That needs a record, kept across entries, of who is responsible for each runner, and the rule for how a fielder's choice hands the responsibility on. It is the same bookkeeping as earned runs, which D3 leaves out of phase 1; the task asks that what follows a pitching change goes to the new pitcher.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D61 · 2026-12-20 · The batting line has no at-bats and no runs batted in
+
+**Decision** — `BattingLine` counts plate appearances, hits, doubles, triples, home runs, walks, strikeouts, times hit by a pitch, and runs scored. A plate appearance counts when `deriveResult` names its result.
+**Rejected** — At-bats as plate appearances less walks and hit batters. Runs batted in from the runs of the batter's entry.
+**Why** — Both need the sacrifice, which D27 does not derive until the fielding credit exists: an at-bat count that takes a sacrifice fly for an at-bat is a wrong number that looks right.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D62 · 2026-12-20 · The fold is three files
+
+**Decision** — `engine/src/state.ts` holds `GameState` and what is asked of a state alone; `engine/src/apply.ts` holds applying one play (§4.8); `engine/src/fold.ts` holds `applyEvent`, the lineup, the substitution, the pitching change and the walk over the log. `fold.ts` still exports what it did.
+**Rejected** — Adding substitutions and pitching changes to a `fold.ts` already at 402 lines.
+**Why** — One file per unit, split at about 400 lines. Applying a play is the part with a section of the spec to itself.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D63 · 2026-12-20 · A placed runner's id is checked against the lineup as it stands
+
+**Decision** — A runner placed by hand who is not in the batting side's lineup as it stands gives an issue on his entry, and is placed all the same. A placed runner who is already on a base gives an issue and is not placed: he stays on the base he holds.
+**Rejected** — Leaving the placed runner's id unchecked, and recording the stale id as given up. Naming the placed runner by his batting slot. Refusing the entry of a placed runner who is in no lineup.
+**Why** — The cold reader's finding: the one id a play still stores is the one that goes stale. With the lineup amended from `a1` to `z`, a runner placed as `a1` scored a run for a player in no lineup, with no issue. Checked against the lineup, the amendment puts that entry in the reconciliation queue. He is placed all the same because the run or the out that follows is in the log whoever he was. Both readers found that a player on first could be placed on second, on two bases at once; the entry was refused before this change, when chips were keyed by player.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D64 · 2026-12-20 · A substitution naming a player in another slot is refused
+
+**Decision** — A `SUB` whose player already holds a different slot of that side's lineup gives an issue and is not applied. The same player into his own slot is still a change of position.
+**Rejected** — Leaving it to task `04`'s validation, as the lineup's own duplicate check is. Checking that a player who left the game does not come back: the state does not hold who has left, and keeping that is a decision for the task that needs it.
+**Why** — The design reader's finding: `sub('away', 1, 'a2')` put `a2` in slots 1 and 2 and, with both on base, on two bases; a later substitution for either slot then moved both chips, and no later entry could tell the two slots' plays apart. A substitution is applied by player id, so this one cannot be folded and corrected later the way a lineup of ten can.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D65 · 2026-12-20 · A plate appearance ended by an advance that names no result is an issue
+
+**Decision** — When the batter's advance ends the plate appearance and `deriveResult` gives `null` (he reached base by a cause other than `batted`, `error` or `fielderschoice`, with no `hbp` flag, no third strike and no fourth ball), the fold applies the entry and gives an issue naming the cause. Neither tally credits it.
+**Rejected** — Counting it as a plate appearance and a batter faced with no result. A new result for the intentional walk or catcher's interference.
+**Why** — The design reader's finding: such an entry moved the batter and the slot with no issue and was in neither tally, so a batter could have a run and no plate appearance. A plate appearance with no name cannot be put in a line honestly (is it an at-bat? a walk?), so it goes to the reconciliation queue. An intentional walk is entered with its four balls until a result for it is decided.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D66 · 2026-12-20 · A change of position names no player
+
+**Decision** — `SubstitutionEvent.player` is optional. A `SUB` with no `player` changes the position of whoever holds the slot and moves no chip. One that names the player who holds the slot still comes to the same.
+**Rejected** — A change of position as a `SUB` naming the same player, the only way before. A new entry kind for a change of position. An issue when a `SUB` names the slot's own player.
+**Why** — The design reader's second read: a change of position that names its player stores an id the scorer never entered, and it went stale like the runner's. With the lineup amended from `a1` to `z`, or a missed pinch hitter added before it, the old change of position put `a1` back in the slot with no issue. With no id it means the same whatever is corrected before it.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D67 · 2026-12-20 · No player is two chips
+
+**Decision** — A batter who is already on a base when his plate appearance begins gives an issue, and is then treated as a batter no one can name: his out and run stand, and he is put on no second base. A `SUB` whose incoming player is already on a base is refused with an issue. A `SUB` looks for chips only when its side is at bat.
+**Rejected** — Refusing the plate appearance of a batter already on base: its outs and pitches are in the log. Checking only the placing, as the first round's fix did.
+**Why** — Both readers' second read: a runner placed on second who then singled stood on first and second, a substitution for him moved both chips, and a home run behind them gave one player two runs. The state before this task could not hold it, because chips were keyed by player. And a substitution for the side in the field moved a runner of the side at bat when the two shared an id.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D68 · 2026-12-21 · Who a play's batter is has one answer, `namedBatter`
+
+**Decision** — `namedBatter(state)` in `engine/src/state.ts` gives the batter a plate appearance is credited to: who is up, or `null` when the lineup has no one in the slot or he is already a chip on the bases. `applyPlay`, `playOf` and `battingTally` all ask it. `batterUp` stays as who the lineup says is up, for the board and for the issue that names him.
+**Rejected** — Each of the three asking `batterUp` and applying its own exceptions, as the second round's fix left it. The fold handing the batter it used to the tallies in `EntryResult`: a field that repeats what the state before the entry already says.
+**Why** — Both readers' third read: the rule "a batter already on base is no one" was in the fold alone, so the plays and the batting tally still credited him, with a home run whose run was no one's and two tallies that disagreed on runs. One function makes the next rule about a play's batter one change.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D69 · 2026-12-21 · A substitution needs a position, and a change of position keeps the shirt number
+
+**Decision** — The shape check refuses a `SUB` whose `position` is not one of `POSITIONS`, the list `Position` is now read from. A `SUB` that leaves the slot's player in it keeps the slot's `uniform` unless the entry gives one; a player coming in has the entry's `uniform` or none.
+**Rejected** — Checking a lineup entry's positions in the same change: unchecked before this task, and task `04`'s. A player coming in inheriting the outgoing player's number.
+**Why** — Both readers' third read: once a change of position names no player, the position is all the entry says, and nothing checked it; an entry with neither was applied and wiped the slot's position. The shirt number is the lineup's (§6.5), and a change of position that rebuilt the slot from the entry alone lost it.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D70 · 2026-12-21 · What a substitution may carry beyond its slot and position is task `04`'s
+
+**Decision** — Three checks the design reader's fourth read asked for are left to task `04`, validation: that a `SUB`'s `uniform` is a number; that a `SUB` or `PITCHER` does not name a player the other side's lineup holds; and that a lineup entry's slots have a known position and a numeric uniform. Until then the fold applies such an entry as it stands, with no issue. The developer chose this, shown the findings on 2026-12-21.
+**Rejected** — Fixing them in this task, with a fifth read.
+**Why** — Each is a check on what a stored or mistyped entry may contain, which is what task `04` is for, and none touches what this task promised: who a play is credited to after a substitution or a pitching change. Nothing reads `uniform` yet (the notation is task `10`'s). The lineup entry's positions were unchecked before this task. Four reads had each found the next field over.
+
+Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)

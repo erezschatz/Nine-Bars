@@ -13,14 +13,13 @@ export function forceChain(bases: Bases, landing: Base): Advance[] {
   const forced: Advance[] = [];
   let floor: number = landing; // the highest base a trailing runner must clear
   for (const base of [1, 2, 3] as const) {
-    const runner = bases[base];
-    if (!runner) continue;
+    if (!bases[base]) continue;
     if (base > floor) {
       floor = base;
       continue;
     }
     const to = Math.min(floor + 1, 4) as Base;
-    forced.push({ runner, from: base, to, cause: 'forced', origin: 'auto' });
+    forced.push({ runner: base, from: base, to, cause: 'forced', origin: 'auto' });
     floor = to;
   }
   return forced;

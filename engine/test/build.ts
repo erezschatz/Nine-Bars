@@ -12,8 +12,12 @@ import type {
   OUT,
   Pitch,
   PlateAppearanceEvent,
+  PitchingChangeEvent,
   PlayerId,
   Position,
+  Runner,
+  Side,
+  SubstitutionEvent,
 } from '../src/entries.ts';
 
 // An entry before it has its place in the log. The conditional type spreads Omit over
@@ -31,14 +35,35 @@ export function pitches(letters: string): Pitch[] {
   return [...letters].map(letter => ({ outcome: outcomes[letter as keyof typeof outcomes] }));
 }
 
+// `runner` is the base the chip held when the entry began: 0 for the batter.
 export function adv(
-  runner: PlayerId,
+  runner: Runner,
   from: Base,
   to: Base | OUT,
   cause: AdvanceCause = 'batted',
   extra: { origin?: 'human' | 'auto'; flags?: AdvanceFlag[] } = {},
 ): Advance {
   return { runner, from, to, cause, origin: extra.origin ?? 'human', ...(extra.flags ? { flags: extra.flags } : {}) };
+}
+
+// A runner placed by hand, for a baserunning entry: the one advance that names a player.
+export function place(player: PlayerId, to: 1 | 2 | 3): Advance {
+  return { runner: 0, player, from: 0, to, cause: 'discretionary', origin: 'human' };
+}
+
+// `player` takes the batting slot; a pinch hitter or runner is given the DH's position
+// here, since nothing in the fold reads it.
+export function sub(side: Side, slot: number, player: PlayerId, position: Position = 'DH'): Unplaced<SubstitutionEvent> {
+  return { kind: 'SUB', side, slot, player, position };
+}
+
+// The slot's player changes position: a substitution that names no player.
+export function move(side: Side, slot: number, position: Position): Unplaced<SubstitutionEvent> {
+  return { kind: 'SUB', side, slot, position };
+}
+
+export function pitcher(side: Side, player: PlayerId): Unplaced<PitchingChangeEvent> {
+  return { kind: 'PITCHER', side, pitcher: player };
 }
 
 export function pa(letters: string, ...advances: Advance[]): Unplaced<PlateAppearanceEvent> {
