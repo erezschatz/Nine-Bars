@@ -10,12 +10,12 @@ phone scorer.
 
 ## Setup
 
-Node 22.18 or later, and git. Then, once:
+Node 22.18 or later, pnpm, and git. Then, once:
 
-    npm install
-    npm test
+    pnpm install
+    pnpm test
 
-`npm install` brings the type-checker and turns on the repository's commit check. Tools and versions:
+`pnpm install` brings the type-checker and turns on the repository's commit check. Tools and versions:
 `docs/SETUP.md`. How to work on a task: `docs/working-on-a-task.md`.
 
 This repository is run under [the Unities](https://github.com/erezschatz/Unities), in the

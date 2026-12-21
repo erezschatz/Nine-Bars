@@ -16,7 +16,7 @@ of a task file is in `tasks/README.md`; this page is how a task goes from open t
 ## 2. Doing the work
 
 - Work on `main`. There are no pull requests here unless the developer asks for one.
-- Run `npm install` once after cloning. It brings the type-checker and turns on the
+- Run `pnpm install` once after cloning. It brings the type-checker and turns on the
   commit check for commits made from a shell.
 - A commit is a complete scene. Which files count as what:
 
@@ -50,11 +50,13 @@ Code, test, document and review are one unit.
 6. Where the commit changes source, a design reader also reads the staged diff, with the
    task's `## Context` and nothing else of the task file. Each of its findings about
    this change is answered before the commit: by the change, or by a decision.
-7. `npm run record`, so the commit carries the compiled decisions and plan.
+7. `pnpm record`, so the commit carries the compiled decisions and plan.
 
 Who ticks a box: whoever performed its check. The agent ticks a box it checked by reading
-the code or by a command whose output it reports. A box that can only be checked by
-running the program — on the developer's machine, on the phone — stays open and is
+the code or by a command whose output it reports, the engine's tests (`pnpm test`)
+included: the agent's session runs on the development machine, so the developer running
+the same tests again only repeats that run. The developer approves the reported run. A
+box that can only be checked by running the program on the phone stays open and is
 handed to the developer, with what to do and what should be seen.
 
 A record refers to people by role: the developer, the scorer, the reviewer.
@@ -92,5 +94,5 @@ The answer to a round is a further `## What was done` section.
 - [ ] `## What was done`, ending with `Reviewed by:`
 - [ ] the reader's findings written as `## Review`, each answered
 - [ ] the design reader's findings answered, where source changed
-- [ ] `npm run record`
+- [ ] `pnpm record`
 - [ ] `node .claude/hooks/check-unit.mjs --staged` prints nothing

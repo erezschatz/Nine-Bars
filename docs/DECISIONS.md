@@ -686,3 +686,19 @@ Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-va
 **Why** — §5.2: a game with a non-empty queue is unreconciled. An issue anywhere, a lineup of eight included, means some projection of the game is read from an entry that does not say what it should.
 
 Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D84 · 2026-12-21 · pnpm in place of npm
+
+**Decision** — The project uses pnpm, at the version `packageManager` in `package.json` names (12.28.0, the one on the developer's Mac). `pnpm-lock.yaml` replaces `package-lock.json`, imported from it with `pnpm import`, so the same versions are locked (`typescript` 7.1.2, `@types/node` 26.6.12). The `test` script calls `tsc --noEmit` itself where it called `npm run typecheck`, so no script runs npm. D16 and D17 hold as written, with `pnpm test` for `npm test`. The developer chose this on 2026-12-21.
+**Rejected** — Keeping npm. Keeping both lockfiles.
+**Why** — The developer's choice. pnpm runs the root `prepare` script on install, so the commit check is turned on as before.
+
+Source: [tasks/pnpm-and-the-agent-runs-the-tests.md](../tasks/pnpm-and-the-agent-runs-the-tests.md)
+
+## D85 · 2026-12-21 · The agent runs the engine's tests, and the developer approves the reported run
+
+**Decision** — A box for the engine's tests is the agent's to tick from the output of `pnpm test` run in its session, reported as it came. The developer approves that run and does not run the same tests again. What only the phone can check stays the developer's to run. `CLAUDE.md` (*Division of labour*) and `docs/working-on-a-task.md` (§3) say so. `docs/SETUP.md` no longer lists a cloud workspace for the agent: its session runs on the developer's Mac.
+**Rejected** — The developer running `npm test` on their machine as each engine task's last box, as tasks 02 to 04 did.
+**Why** — The developer's ruling on 2026-12-21: the agent's session runs on the same Mac, so the developer's run was the same tests on the same machine, and checked nothing the agent's run had not. What is the developer's is to approve, and to run what needs the phone. Task files already written keep the boxes they had; no open task has such a box.
+
+Source: [tasks/pnpm-and-the-agent-runs-the-tests.md](../tasks/pnpm-and-the-agent-runs-the-tests.md)

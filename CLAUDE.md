@@ -24,14 +24,14 @@ appended to the task file in `tasks/`, read cold against the diff by a reader th
 write it: code, test, document, review are one unit. This is enforced, not requested:
 `git commit` refuses an incomplete scene, and a Stop hook says what a half-recorded change
 still lacks (`.claude/hooks/check-unit.mjs`). `CHANGELOG.md` is compiled from task records
-at release (`npm run changelog -- <version>`) and is never edited by hand. A scene ends at
+at release (`pnpm changelog <version>`) and is never edited by hand. A scene ends at
 its commit, not at the end of a turn: if you are unsure, stop and ask, and leave the
 change uncommitted until it is finished. If it is abandoned, revert it; do not leave it
 for later.
 Any choice with a rejected alternative gets a dated entry under `## Decisions` in the task
 file of the work that made it; a listed decision is not reopened quietly but by a new
 entry that supersedes it. `docs/DECISIONS.md` and `docs/PLAN.md` are read, never written:
-they are compiled from the task files (`npm run record`), the commit carries the
+they are compiled from the task files (`pnpm record`), the commit carries the
 compiler's output, and the gate refuses one where they are out of date. A review item
 (`## Review` in the task file) is done when every *Done when* line holds for the running
 program, not when its wording is satisfied; whatever a fix needs beyond its item is
@@ -71,7 +71,7 @@ a record says which of the two is meant.
   way; the type-checker and Node's type definitions are development dependencies.
 - **TypeScript that Node can run as it is.** No `enum`, no `namespace`, no parameter
   properties; imports name the file with its `.ts` ending. There is no build step for
-  the engine. `npm test` checks the types first (`tsc --noEmit`) and refuses these.
+  the engine. `pnpm test` checks the types first (`tsc --noEmit`) and refuses these.
 - **Readable in week one.** If a construct would be unreadable to a strong TypeScript
   developer who does not know this code, write it the plain way.
 - **One file per unit**, split at about 400 lines. Comments explain why, not what.
@@ -81,10 +81,12 @@ a record says which of the two is meant.
 ## Division of labour
 
 - **Claude** writes the code, the tests, the docs and the task records; runs the engine's
-  tests (`npm test`, which checks the types and then runs the tests) and reports the
-  output as it came, not as a verdict.
-- **The developer** runs the tests on their own machine, builds and installs the phone
-  app, runs it on the phone, and says whether it works. Nothing is called working on the
-  phone until the developer has run it there.
+  tests (`pnpm test`, which checks the types and then runs the tests) on the development
+  machine and reports the output as it came, not as a verdict. A box for the engine's
+  tests is Claude's to tick from that output.
+- **The developer** approves the reported test run rather than running the same tests
+  again: Claude's session runs on the same Mac. The developer builds and installs the
+  phone app, runs it on the phone, and says whether it works. Nothing is called working
+  on the phone until the developer has run it there.
 - **The final run** that closes phase 1 is the developer's: three full games scored on the
   phone, a report after each (`tasks/11-final-run.md`).

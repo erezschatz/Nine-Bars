@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "npm run typecheck && node --test \"engine/test/**/*.test.ts\"",
+    "test": "tsc --noEmit && node --test \"engine/test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "test:gate": "node --test .claude/hooks/check-unit.test.mjs",
     "record": "node scripts/compile-record.mjs",
@@ -15,5 +15,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.28.0"
 }

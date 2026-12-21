@@ -20,6 +20,7 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation
 - [11-final-run](../tasks/11-final-run.md) — Final run
 - [add-an-mit-licence](../tasks/add-an-mit-licence.md) — Add an MIT licence · done
+- [pnpm-and-the-agent-runs-the-tests](../tasks/pnpm-and-the-agent-runs-the-tests.md) — pnpm, and the agent runs the engine's tests · done
 
 ## Milestones
 
