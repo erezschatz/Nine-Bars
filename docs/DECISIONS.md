@@ -582,3 +582,107 @@ Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-subst
 **Why** — Each is a check on what a stored or mistyped entry may contain, which is what task `04` is for, and none touches what this task promised: who a play is credited to after a substitution or a pitching change. Nothing reads `uniform` yet (the notation is task `10`'s). The lineup entry's positions were unchecked before this task. Four reads had each found the next field over.
 
 Source: [tasks/03-engine-substitutions-and-pitchers.md](../tasks/03-engine-substitutions-and-pitchers.md)
+
+## D71 · 2026-12-21 · The seal check is `sealIssues`: the sealed log and the draft folded as one
+
+**Decision** — `sealIssues(sealed, draft)` in `engine/src/fold.ts` folds the sealed log and the draft as one log and gives the issues that fold has beyond those of the sealed log alone; the draft seals only when there are none, and each is a rejection. The rules of §5.1 are made in the fold (`engine/src/apply.ts`), where an amended past entry that breaks one is reported with the same line.
+**Rejected** — A `validateDraft` function with its own copy of the rules. Rejecting at the seal only the five rejections §5.1 lists, and sealing a draft with any other issue (a play with no result, a placed runner in no lineup). Folding the draft alone over the sealed state, `foldLog(draft, sealed)`, as the first version of this change wrote in the spec: it cannot see a `seq` or an id the sealed log has, and folds a draft placed before sealed entries at the end. Refusing a draft whenever the whole fold has any issue: a game already in the queue could not be scored on until it was reconciled.
+**Why** — One set of rules, and one walk of the log, means the seal and the reconciliation queue cannot disagree about whether a play makes sense. The design reader's finding: with the recipe, a draft reusing seq 2 or the id `e3` sealed with no issue and left the game unreconciled at once.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D72 · 2026-12-21 · A rejection names the chip, not the player
+
+**Decision** — Each §5.1 issue names the chips as `runnerName` does (the batter, the runner from the base he held when the entry began, a placed runner by his id) and the reason, in one line. Two chips on one base, which named two player ids, now names the two chips: `the batter and the runner from first are both on first`. An advance by a runner already gone says which: `is already out` or `has already scored`, where it said `is already out or home`. An out after the third names its chip: `the runner from first is put out after the third out of the half`, where it said `more than three outs in the half`.
+**Rejected** — Naming player ids, as two-on-a-base did. One line for an out past the third with no chip named.
+**Why** — The scorer sees chips on the board, and the entry names chips, not players (D55). A player id is the fold's reading of the lineup, which an amendment changes; the chip is what the scorer moved.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D73 · 2026-12-21 · A runner who passes another is an issue at the end of the entry, applied as written
+
+**Decision** — After an entry's advances, a chip that began it on a base (or at the plate) and ends further round than a chip that began ahead of him and is still on the field (on a base, or home while the other is not) has passed him: an issue, and the entry is applied as written. A chip put out can be passed. A runner placed by hand is left out: he began on no base.
+**Rejected** — Refusing the entry: its outs and runs are in the log, as with two chips on a base. Checking each advance as it is applied: between runners the fold already applies the lead runner first (D20), so a trailing runner's advance is always read after the lead runner's, and only where each ends says whether one passed the other.
+**Why** — §5.1 lists it and nothing caught it: a single with the runner from first sent to third and the runner from second held folded with no issue.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D74 · 2026-12-21 · A player of the other side is refused in a substitution or pitching change, and said on a lineup entry
+
+**Decision** — A `SUB` whose incoming player, or a `PITCHER` whose pitcher, is held by the other side's lineup as it stands, or is the other side's pitcher, is refused with an issue. A lineup entry naming one player for both sides (as a batter or as a pitcher), or one player in two slots of a side, is applied with an issue on the entry, as a batting order of other than nine is (D49).
+**Rejected** — Refusing such a lineup entry: every later play would be before the lineup, and the game could not be scored on while it is corrected. Leaving the other side's players to the store: nothing outside the fold knows which side a player is on during a game.
+**Why** — D70 left these to this task. A player in both lineups could bat for both sides, and a chip of the side at bat could be moved by a substitution for the side in the field. Task 03's test that a player of the other side was "no clash" is replaced by one that he is refused; its test that a substitution for the side in the field moves no chip now builds the shared id through a lineup entry, the one way left to make it.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D75 · 2026-12-21 · A lineup slot's position and shirt number are checked on the lineup entry; a substitution's shirt number by its shape
+
+**Decision** — A lineup slot at a position not among `POSITIONS`, or with a `uniform` that is not a whole number from 0, is an issue on the lineup entry, which is applied. A `SUB` with a `uniform` that is not a whole number from 0 is refused by the shape check, as one with no position is (D69).
+**Rejected** — Refusing a lineup entry by its shape for these, for the reason of D49. Allowing any number as a shirt number: a fraction or a negative number is no shirt.
+**Why** — D70 left these to this task. A substitution writes its number into the lineup, so it is checked before it is applied; nothing in the fold reads a lineup slot's position or number, so the entry can be scored on while it is corrected.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D76 · 2026-12-21 · What is wrong with a lineup entry is a file of its own
+
+**Decision** — `engine/src/lineup.ts` holds `lineupProblems(event)`: the batting order of other than nine (moved from `fold.ts`), the positions and shirt numbers, a player in two slots, a player on both sides. `applyEvent` says each on the lineup entry.
+**Rejected** — Adding them to `fold.ts`, which D62 made three files. Adding them to `shape.ts`, whose problems refuse the entry.
+**Why** — One file per unit. Every problem `shape.ts` finds refuses its entry; these are applied, so they do not belong beside them.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D77 · 2026-12-21 · A draft is sealed at the end of the log; one placed before sealed entries is refused
+
+**Decision** — `sealIssues` refuses, with an issue on the draft entry, one at a free `seq` lower than the last sealed entry's, whether or not it breaks a later play: `the draft is placed at seq <n>, before sealed entries; an entry added in the past is an amendment`. Its issue comes before those it causes, in log order. A draft sharing a sealed `seq` is reported as before, with no second issue.
+**Rejected** — Refusing such a draft only when it breaks a later sealed play, as the second version did. Keeping a stored "sealed up to" mark: it is derivable from the log (§2.7). Refusing an entry added in the past in the fold itself: an amendment is how a missed substitution is added where it happened (§4.7), and it must fold.
+**Why** — The design reader's third read: a strikeout or a substitution at a free earlier seq sealed with no issue and re-credited every sealed play after it, with the queue empty and the game reconciled. That is the silent acceptance the Promise forbids. The draft is the play being entered now (§3); an entry in the past goes in by amendment, whose consequences the queue shows.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D78 · 2026-12-21 · A fourth out may still cancel the play's runs; the entry is in the queue for it
+
+**Decision** — Whether an entry's runs count still reads every out the entry applies, a fourth included: a play whose third out is a runner tagged out past first, with a forced out written after it, scores no run. Left as it was before this task.
+**Rejected** — Reading only the outs up to the third in `thirdOutStopsRuns`, in this change.
+**Why** — The design reader's fourth read, which marked it as there before this change. An entry with a fourth out is already an issue and in the reconciliation queue, so its runs are provisional until the scorer corrects it; which of its outs was the third depends on an order between runners the entry does not hold (D51, D54). The tallies do not count the fourth out, so no line shows four.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D79 · 2026-12-21 · Of two chips on one base, the one that arrived last holds it
+
+**Decision** — When an entry leaves two chips on one base, the fold says so once for each chip beyond the first, and the chip that reached the base last in the entry holds it: a runner who moved there is later than one who did not, and the batter is later than a runner who did not move.
+**Rejected** — The order the fold happened to keep chips in, seeded by base, which the first version of this change called "the later" in the spec: a runner who stole onto an occupied second vanished and the runner who never moved kept the base. Removing both chips from the base.
+**Why** — The design reader's second read. The board after the seal is the least-wrong state (§4), and the chip the scorer moved last is the one the scorer was looking at. Which one holds it is only the least-wrong state until the entry is fixed; the issue is the record.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D80 · 2026-12-21 · An out after the third is no out in the tallies
+
+**Decision** — `applyPlay` gives the tallies at most the outs that bring the half to three; an out after the third is the issue, not an out. The pitcher's line has the half's three.
+**Rejected** — Leaving it as it was before this task, with four outs in a pitcher's line for a half of three.
+**Why** — The design reader's second read, which marked it as there before this change. The change names the fourth out as an issue; crediting it all the same would put an out the fold says did not happen into a pitcher's innings.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D81 · 2026-12-21 · A substitution naming the slot's own player, or a pitching change naming the side's own pitcher, is not refused for the other side
+
+**Decision** — The refusal of a player of the other side is made only for a player who comes in: a `SUB` naming the player already in the slot, and a `PITCHER` naming the side's pitcher now, are not refused for it.
+**Rejected** — Checking the other side first, as the first version of this change did: with a lineup entry that put `a9` on both sides, `sub('home', 9, 'a9', 3)` was refused while the same change of position with no player named was applied.
+**Why** — The design reader's second read. §4.3 says a `SUB` naming the slot's own player comes to the same as one naming none. The player on both sides is the lineup entry's issue, which the queue already shows.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D82 · 2026-12-21 · Who plays for a side, and a whole number from n, are each written once
+
+**Decision** — `sidePlayers(batting, pitcher)` in `engine/src/lineup.ts` is who plays for a side, read by the lineup check and by the refusal of a player of the other side in `fold.ts`. `isWholeFrom(value, least)` in `engine/src/shape.ts` checks a seq (from 1, `isPlace`) and a shirt number (from 0); `isUniform` is gone.
+**Rejected** — The two copies the first version of this change had: `playersOf` beside `playsFor`, and `isUniform` beside `isPlace`. Moving the `SUB` slot check onto `isWholeFrom` in this change: its range is the lineup's, checked in `applyEvent`.
+**Why** — The design reader's second read: a new kind of player for a side, or a new whole-number field, would have meant changing two places, and one left unchanged makes the lineup entry and the substitution disagree.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)
+
+## D83 · 2026-12-21 · Whether a game is reconciled is `reconciled(log)`
+
+**Decision** — `reconciled(log)` in `engine/src/fold.ts` is true when `foldLog(log, emptyGame())` gives no issue. Every issue is in the reconciliation queue.
+**Rejected** — A `reconciled` field on `FoldResult`: it would repeat what `issues` already says. Counting only some issues (those of plays) as the queue.
+**Why** — §5.2: a game with a non-empty queue is unreconciled. An issue anywhere, a lineup of eight included, means some projection of the game is read from an entry that does not say what it should.
+
+Source: [tasks/04-engine-validation-and-reconciliation.md](../tasks/04-engine-validation-and-reconciliation.md)

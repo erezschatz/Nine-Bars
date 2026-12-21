@@ -19,7 +19,12 @@ const shown = (value: unknown) => JSON.stringify(value) ?? String(value);
 // what an issue reports for an entry with no place (§4.8). The fold puts entries in order
 // by this test and the shape check refuses by it, so the two cannot disagree.
 export function isPlace(seq: unknown): seq is number {
-  return Number.isInteger(seq) && (seq as number) >= 1;
+  return isWholeFrom(seq, 1);
+}
+
+// A whole number from `least`: a seq from 1, a shirt number from 0.
+export function isWholeFrom(value: unknown, least: number): value is number {
+  return Number.isInteger(value) && (value as number) >= least;
 }
 
 // What is wrong with the entry's shape, in a sentence, or null if nothing is. An entry of
@@ -45,6 +50,9 @@ export function shapeProblem(entry: unknown): string | null {
       }
       // The position is all a change of position says, and the fold writes it into the lineup.
       if (!oneOf(POSITIONS, entry.position)) return `the substitution is to no position: ${shown(entry.position)}`;
+      if (entry.uniform !== undefined && !isWholeFrom(entry.uniform, 0)) {
+        return `the substitution's shirt number is not a whole number from 0: ${shown(entry.uniform)}`;
+      }
       return null;
     case 'PITCHER':
       if (!oneOf(SIDES, entry.side)) return `the pitching change is for no side: ${shown(entry.side)}`;

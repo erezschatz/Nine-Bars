@@ -96,7 +96,7 @@ test('a bases-loaded walk scores the runner from third through the forces the dr
 
 test('a walk with first base taken and no force stored is an issue, not a silent move', () => {
   const { issues } = fold(lineup(), pa('bbbb'), pa('bbbb'));
-  assert.deepEqual(issues.map(issue => issue.message), ['a2 and a1 are both on first']);
+  assert.deepEqual(issues.map(issue => issue.message), ['the batter and the runner from first are both on first']);
 });
 
 test('a dropped third strike: the batter\'s advance overrides the strikeout\'s out', () => {
@@ -362,7 +362,7 @@ test('an out that is refused neither ends the half nor cancels the run that cros
     lineup(), strikeout(), pa('', adv(0, 0, 3)), pa('', adv(0, 0, 2)),
     pa('', adv(0, 0, 1), adv(3, 3, 'OUT', 'forced'), adv(3, 3, 'OUT', 'forced'), adv(2, 2, 4)),
   );
-  assert.deepEqual(twice.issues.map(issue => issue.message), ['the runner from third is already out or home']);
+  assert.deepEqual(twice.issues.map(issue => issue.message), ['the runner from third is already out, and cannot move again']);
   assert.equal(twice.state.outs, 2);
   assert.equal(twice.state.score.away, 1);
 });

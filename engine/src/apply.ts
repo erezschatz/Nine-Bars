@@ -109,6 +109,8 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
   let outs = outsBefore;
   let walkOff = false;
   const scored: (PlayerId | null)[] = [];
+  const out = new Set<ChipKey>();
+  const crossed = new Set<ChipKey>();
   for (const advance of playable) {
     // After the winning run only the batter's out before first still happens: it came
     // before the run, as on a fly ball caught with the runner tagging from third.
@@ -116,9 +118,12 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
     const chip = chipOf(advance);
     if (advance.to === 'OUT') {
       where.delete(chip);
+      out.add(chip);
       outs += 1;
+      if (outs > 3) issue(`${runnerName(advance)} is put out after the third out of the half`);
     } else if (advance.to === 4) {
       where.delete(chip);
+      crossed.add(chip);
       if (!runsCount) continue;
       state.score[side] += 1;
       scored.push(who.get(chip) ?? null);
@@ -128,17 +133,28 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
     } else if (advance.to === 0) {
       issue(`${runnerName(advance)} cannot be sent back to base 0`);
     } else {
+      // Moved to the end, so `where` lists chips in the order they reached their base: of
+      // two chips left on one base, the one that arrived last holds it.
+      where.delete(chip);
       where.set(chip, advance.to);
     }
   }
 
+  // Two chips on one base, and a runner who passed the one ahead of him, are said by chip
+  // (§5.1), as the scorer sees them on the board. The entry is applied as written: the
+  // chip that arrived last holds the base, and the queue shows the entry to correct.
+  const holder = new Map<1 | 2 | 3, ChipKey>();
+  for (const [chip, base] of where) {
+    const there = holder.get(base);
+    if (there !== undefined) issue(`${chipName(chip)} and ${chipName(there)} are both ${placeName(base)}`);
+    holder.set(base, chip);
+  }
+  passed(where, crossed, out, issue);
+
   state.bases = { 1: null, 2: null, 3: null };
   for (const [chip, base] of where) {
     const runner = who.get(chip) ?? null;
-    if (runner === null) continue;
-    const there = state.bases[base];
-    if (there) issue(`${runner} and ${there} are both ${placeName(base)}`);
-    state.bases[base] = runner;
+    if (runner !== null) state.bases[base] = runner;
   }
 
   if (event.kind === 'PA') {
@@ -148,8 +164,8 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
   // bases in a baserunning entry leaves it, and the batter leads off next time (§4.5).
   if (appearanceEnded) state.battingSlot[side] = (state.battingSlot[side] % 9) + 1;
 
-  const done: PlayDone = { state, outs: outs - outsBefore, scored };
-  if (outs > 3) issue('more than three outs in the half');
+  // An out after the third is an issue, not an out: the tallies are given the half's three.
+  const done: PlayDone = { state, outs: Math.min(outs, 3) - outsBefore, scored };
   if (walkOff) {
     if (outs >= 3) clearHalf(state);
     else state.outs = outs as 0 | 1 | 2;
@@ -187,7 +203,7 @@ function playableAdvances(
   issue: Report,
 ): Advance[] {
   const where = new Map(start);
-  const gone = new Set<ChipKey>();
+  const gone = new Map<ChipKey, string>();
   return advances.filter(advance => {
     const chip = chipOf(advance);
     if (!who.has(chip)) {
@@ -195,8 +211,9 @@ function playableAdvances(
       issue(`no one was ${placeName(advance.runner)} when the play began`);
       return false;
     }
-    if (gone.has(chip)) {
-      issue(`${runnerName(advance)} is already out or home`);
+    const left = gone.get(chip);
+    if (left !== undefined) {
+      issue(`${runnerName(advance)} ${left}, and cannot move again`);
       return false;
     }
     if ((where.get(chip) ?? 0) !== advance.from) {
@@ -205,12 +222,34 @@ function playableAdvances(
     }
     if (advance.to === 'OUT' || advance.to === 4) {
       where.delete(chip);
-      gone.add(chip);
+      gone.set(chip, advance.to === 'OUT' ? 'is already out' : 'has already scored');
     } else if (advance.to !== 0) {
       where.set(chip, advance.to);
     }
     return true;
   });
+}
+
+// A runner may not pass the runner ahead of him (§5.1): of two chips that began the entry
+// on bases (the batter at the plate behind them all), the trailing one may not end it
+// further round while the lead one is still on the field. A chip out is off the field and
+// can be passed; two that scored are in lead-runner-first order. A placed runner began on
+// no base, so no one was ahead of or behind him, and he is left out.
+function passed(where: Map<ChipKey, 1 | 2 | 3>, crossed: Set<ChipKey>, out: Set<ChipKey>, issue: Report): void {
+  const reached = new Map<ChipKey, number>(where);
+  for (const chip of crossed) reached.set(chip, 4);
+  const onField = [...reached].filter(([chip]) => !chip.startsWith('placed ') && !out.has(chip));
+  for (const [trail, trailAt] of onField) {
+    for (const [lead, leadAt] of onField) {
+      if (Number(trail) < Number(lead) && trailAt > leadAt) {
+        issue(`${chipName(trail)} has passed ${chipName(lead)}, who was ahead of him`);
+      }
+    }
+  }
+}
+
+function chipName(chip: ChipKey): string {
+  return chip.startsWith('placed ') ? chip.slice('placed '.length) : runnerName({ runner: Number(chip) });
 }
 
 // A run does not count when the third out is the batter's before he reaches first, or a

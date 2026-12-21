@@ -3,7 +3,7 @@
 // Issue and the least-wrong state, so the fold always reaches the end of the log.
 
 import { applyPlay } from './apply.ts';
-import { SIDES } from './entries.ts';
+import { lineupProblems, sidePlayers } from './lineup.ts';
 import type { GameEvent, LineupEvent, PitchingChangeEvent, PlayerId, Side, SubstitutionEvent } from './entries.ts';
 import { isPlace, shapeProblem } from './shape.ts';
 import { battingSide, copyState, emptyGame, lineupFolded } from './state.ts';
@@ -118,12 +118,9 @@ export function applyEvent(state: GameState, event: GameEvent): EntryResult {
       if (lineupFolded(state)) {
         return refused('a second lineup entry; a lineup is corrected by amending the first');
       }
-      // A batting order of other than nine is applied as it stands, so the game can be
-      // scored on, and said here, on the entry to correct (§2.1: exactly nine).
-      for (const side of SIDES) {
-        const count = event[side].batting.length;
-        if (count !== 9) issue(`the ${side} lineup has ${count} batters, not nine`);
-      }
+      // What is wrong with a lineup the fold can read is applied as it stands, so the
+      // game can be scored on, and said here, on the entry to correct.
+      lineupProblems(event).forEach(issue);
       return applied(applyLineup(state, event));
     case 'PA':
     case 'BR': {
@@ -137,16 +134,20 @@ export function applyEvent(state: GameState, event: GameEvent): EntryResult {
       if (event.slot < 1 || event.slot > state.lineups[event.side].length) {
         return refused(`the ${event.side} lineup has no slot ${event.slot}`);
       }
-      if (event.player !== undefined) {
+      // A substitution naming the slot's own player is a change of position (§4.3), even
+      // for a player a lineup entry put on both sides: that is the lineup's issue.
+      if (event.player !== undefined && event.player !== state.lineups[event.side][event.slot - 1].player) {
+        if (playsFor(state, otherSide(event.side), event.player)) {
+          return refused(`${event.player} comes in for ${event.side} slot ${event.slot}, but plays for the ${otherSide(event.side)} side`);
+        }
         // One player in two slots would bat twice round and could stand on two bases.
         const held = state.lineups[event.side].findIndex(slot => slot.player === event.player);
         if (held !== -1 && held !== event.slot - 1) {
           return refused(`${event.player} already holds ${event.side} slot ${held + 1}`);
         }
         // Nor can he come in while he is a chip on the bases (placed there by hand).
-        const outgoing = state.lineups[event.side][event.slot - 1].player;
         const on = runnersBase(state, event.side, event.player);
-        if (on !== null && event.player !== outgoing) {
+        if (on !== null) {
           return refused(`${event.player} comes in for ${event.side} slot ${event.slot}, but is already on base ${on}`);
         }
       }
@@ -154,6 +155,10 @@ export function applyEvent(state: GameState, event: GameEvent): EntryResult {
     case 'PITCHER':
       // A pitcher named before the lineup would read as a lineup already folded.
       if (!lineupFolded(state)) return refused('no lineup entry comes before this pitching change');
+      // Naming the side's own pitcher again changes nothing, whatever the lineup entry said.
+      if (event.pitcher !== state.pitcher[event.side] && playsFor(state, otherSide(event.side), event.pitcher)) {
+        return refused(`${event.pitcher} comes in to pitch for the ${event.side} side, but plays for the ${otherSide(event.side)} side`);
+      }
       return applied(applyPitchingChange(state, event));
     default: {
       // Every kind is named above, so this is a type error the day a kind is added
@@ -162,6 +167,51 @@ export function applyEvent(state: GameState, event: GameEvent): EntryResult {
       return refused(`an entry of unknown kind ${JSON.stringify((unknown as { kind?: unknown }).kind)}`);
     }
   }
+}
+
+// A game is reconciled when its fold gives no issue: every issue is an entry in the
+// reconciliation queue, and a game with any is unreconciled and its projections are
+// provisional (§5.2). Folded from the start of the game, since that is what a game is.
+export function reconciled(log: GameEvent[]): boolean {
+  return foldLog(log, emptyGame()).issues.length === 0;
+}
+
+// What sealing the draft would add to the reconciliation queue (§5.1): the issues of the
+// sealed log and the draft folded as one log, less those the sealed log already has. The
+// draft seals only when this is empty. Folded as one log, the draft is checked where the
+// log will hold it: a seq or an id the sealed log already has gives the issue the queue
+// would show after the seal. A draft is sealed at the end of the log, so one at a free
+// seq before a sealed entry is refused on its own account, even when it fits: it would
+// re-credit sealed plays with nothing said. An entry added in the past is an amendment
+// (§3.3), and its consequences are the queue's. A game already in the queue can still be
+// scored on: its own issues do not refuse the draft.
+export function sealIssues(sealed: GameEvent[], draft: GameEvent[]): Issue[] {
+  const sealedSeqs = new Set(sealed.filter(hasPlace).map(entry => entry.seq));
+  const last = Math.max(0, ...sealedSeqs);
+  const early: Issue[] = draft
+    .filter(entry => hasPlace(entry) && entry.seq < last && !sealedSeqs.has(entry.seq))
+    .map(entry => ({
+      eventId: typeof entry.id === 'string' ? entry.id : '',
+      seq: entry.seq,
+      message: `the draft is placed at seq ${entry.seq}, before sealed entries; an entry added in the past is an amendment`,
+    }));
+  const already = new Map<string, number>();
+  for (const issue of foldLog(sealed, emptyGame()).issues) {
+    const key = issueKey(issue);
+    already.set(key, (already.get(key) ?? 0) + 1);
+  }
+  const added = foldLog([...sealed, ...draft], emptyGame()).issues.filter(issue => {
+    const left = already.get(issueKey(issue)) ?? 0;
+    if (left === 0) return true;
+    already.set(issueKey(issue), left - 1);
+    return false;
+  });
+  // In log order, as the queue has them; at one seq the placement comes first.
+  return [...early, ...added].sort((a, b) => a.seq - b.seq);
+}
+
+function issueKey(issue: Issue): string {
+  return JSON.stringify([issue.eventId, issue.seq, issue.message]);
 }
 
 function hasPlace(entry: unknown): entry is GameEvent {
@@ -180,6 +230,17 @@ function applyLineup(state: GameState, event: LineupEvent): GameState {
 function runnersBase(state: GameState, side: Side, player: PlayerId): 1 | 2 | 3 | null {
   if (side !== battingSide(state.half)) return null;
   return ([1, 2, 3] as const).find(base => state.bases[base] === player) ?? null;
+}
+
+function otherSide(side: Side): Side {
+  return side === 'away' ? 'home' : 'away';
+}
+
+// Whether a side's lineup, as it stands, holds the player, or he is pitching for it. A
+// player plays for one side (§5.1), so a substitution or pitching change bringing in the
+// other side's player is refused: he would be in both lineups, and could bat for both.
+function playsFor(state: GameState, side: Side, player: PlayerId): boolean {
+  return sidePlayers(state.lineups[side], state.pitcher[side]).has(player);
 }
 
 // One plain swap (§2.1): the incoming player takes the slot, and the outgoing player's

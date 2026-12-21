@@ -114,9 +114,12 @@ test('a substitution with no position, or one that is no position, is refused an
 });
 
 test('a substitution for the side in the field moves no chip, whatever the ids', () => {
-  // One id in both lineups: home's a2 goes out while away's a2 stands on first.
-  const { state, issues } = fold(lineup(), sub('home', 1, 'a2'), strikeout(), pa('', adv(0, 0, 1)), sub('home', 1, 'h10'));
-  assert.deepEqual(issues, []);
+  // One id in both lineups, which only a lineup entry can give (with its issue): home's
+  // a2 goes out while away's a2 stands on first.
+  const shared = lineup();
+  shared.home.batting[0] = { player: 'a2', position: 1 };
+  const { state, issues } = fold(shared, strikeout(), pa('', adv(0, 0, 1)), sub('home', 1, 'h10'));
+  assert.deepEqual(issues.map(issue => issue.message), ['a2 is in both the away and the home lineup']);
   assert.equal(state.lineups.home[0].player, 'h10');
   assert.deepEqual(state.bases, { 1: 'a2', 2: null, 3: null });
 });
@@ -204,8 +207,10 @@ test('a substitution naming a player who already holds another slot is refused',
   assert.equal(onBase.issues.length, 1);
   assert.deepEqual(onBase.state.bases, { 1: 'a2', 2: 'a1', 3: null });
 
-  // The same name on the other side is another lineup's and is no clash.
-  assert.deepEqual(fold(lineup(), sub('home', 1, 'a2')).issues, []);
+  // A player of the other side is refused too: he would be in both lineups.
+  const other = fold(lineup(), sub('home', 1, 'a2'));
+  assert.deepEqual(other.issues.map(issue => issue.message), ['a2 comes in for home slot 1, but plays for the away side']);
+  assert.equal(other.state.lineups.home[0].player, 'h1');
 });
 
 test('a substitution or pitching change before the lineup is refused, and the lineup after it still folds', () => {
