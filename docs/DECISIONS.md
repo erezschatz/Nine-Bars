@@ -798,3 +798,11 @@ Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-thr
 **Why** — The feed is MLB's data and carries MLB Advanced Media's copyright notice; the repository is public and under the MIT licence, which cannot cover it. The project uses MLB's API and does not publish MLB's data. A test that goes to the network fails when the network does.
 
 Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D96 · 2026-12-19 · State changes are shown as motion, forced runners in a staggered cascade
+
+**Decision** — The board shows every change as a chip moving, and forced runners advance one after another in a cascade of about 300ms, lead runner first (`docs/SPEC.md` §6.3a). First set down in the design spec of June 2026; restored to the spec on 2026-12-19 on the developer's word, after the build specs had left it out.
+**Rejected** — Redrawing the board in its new state. Moving all forced runners at once.
+**Why** — The motion is what keeps the scorer the author of the play: they see that the others moved because of the chip they moved, so no confirmation is needed. That a tap is taken during a cascade is the agent's addition, so that motion cannot slow scoring down.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
