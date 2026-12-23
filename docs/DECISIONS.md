@@ -806,3 +806,76 @@ Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-thr
 **Why** — The motion is what keeps the scorer the author of the play: they see that the others moved because of the chip they moved, so no confirmation is needed. That a tap is taken during a cascade is the agent's addition, so that motion cannot slow scoring down.
 
 Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D97 · 2026-12-23 · The phone is React Native, with Expo
+
+**Decision** — The phone app is React Native (0.88) built with Expo (SDK 58), for Android. The developer's choice.
+**Rejected** — Kotlin and Compose, with a second engine; Kotlin with a web view running the TypeScript engine; Kotlin with the TypeScript engine run by Android's own JavaScript library (`androidx.javascriptengine`).
+**Why** — The board is the engine's fold running on every tap, and React Native calls the TypeScript engine as it is, in the language the server will also use. A second engine would be two sets of baseball rules to keep the same. Either way of running the engine beside Kotlin sends every tap across as JSON and gives the engine a build step it does not have. What is given up: the developer already has a Kotlin app and its tools, and React Native brings more packages and more frequent upgrades.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D98 · 2026-12-23 · The Android project is generated, not kept
+
+**Decision** — `phone/app.json` is the source of the Android project; Expo generates `phone/android/` from it, and git ignores that folder.
+**Rejected** — committing the generated project and editing it by hand.
+**Why** — A hand-edited native project is merged by hand at every React Native upgrade. The app needs nothing `app.json` cannot say.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D99 · 2026-12-23 · The phone is a pnpm workspace package, and reads the engine by path
+
+**Decision** — `phone/package.json` holds the phone's dependencies, `pnpm-workspace.yaml` joins it to the root, and there is one lockfile. The phone imports `../../engine/src/…` directly.
+**Rejected** — the phone's packages in the root `package.json`; a separate install and lockfile in `phone/`; making `engine/` a package.
+**Why** — The engine stays free of dependencies and of packaging, and one `pnpm install` and one `pnpm test` cover both parts.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D100 · 2026-12-23 · Expo is pinned to a release pnpm's age check accepts
+
+**Decision** — `expo` is pinned to 58.1.4 exactly.
+**Rejected** — 58.1.5, which Expo's own checker asks for.
+**Why** — pnpm holds back packages published very recently, because a hijacked release is usually found within days. 58.1.5 was that recent, and installing it made pnpm write twelve exceptions into `pnpm-workspace.yaml`. One patch behind costs nothing.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D101 · 2026-12-23 · `pnpm phone` installs a release build
+
+**Decision** — `pnpm phone` builds the release variant, with the JavaScript inside it, and starts no bundler.
+**Rejected** — the debug variant, which is Expo's default.
+**Why** — A debug build loads its JavaScript from the Mac each time it starts, and the scorer uses the app away from it. The release build is signed with the debug key of Expo's template, which is enough for one person's phone.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D102 · 2026-12-23 · `pnpm test` checks and tests the engine and the phone
+
+**Decision** — `pnpm test` runs `pnpm typecheck` (`tsc --noEmit` for the engine, for `phone/src/` and for `phone/test/`, each with its own `tsconfig.json`), then the tests of `engine/test/` and `phone/test/`. What D17 decided besides stands: `typescript` and `@types/node` are development dependencies, the checker writes no files, and the gate's own tests stay out, as `pnpm test:gate`. pnpm in place of npm (D84) stands too; only its line on how `test` calls the checker is changed by this.
+**Rejected** — a separate command for the phone's tests; one `tsconfig.json` for both parts; one for the phone's app and tests together.
+**Why** — A change in the engine can break the phone, so one command has to show both. The phone's files are checked with React Native's settings, which the engine must not depend on. The app is checked without the globals of Node and of a browser, which the phone does not have: `crypto`, for one, would pass the check and the tests and fail on the phone. `process` and `require` are the exceptions: Expo's own types declare them, so their misuse still passes.
+Supersedes: D17
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D103 · 2026-12-23 · Every Android build bundles the JavaScript again
+
+**Decision** — `phone/always-bundle.cjs`, an Expo config plugin named in `phone/app.json`, tells Gradle never to treat the task that puts the JavaScript into the app as up to date.
+**Rejected** — naming `engine/src/` as an input of that task, which was built first; a line added by hand in `phone/android/`; a clean build every time.
+**Why** — Left alone, Gradle bundles again only when a code file in `phone/` has changed. After a change to the engine only, `pnpm phone` installed the app with the old engine and reported success. The same holds for a package's new version, an image and the bundler's configuration, and a list of inputs has to be kept right for each. A hand-made line is lost when the project is generated again, and a clean build costs far more than bundling.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D104 · 2026-12-23 · The phone's type check resolves imports as Node does
+
+**Decision** — `phone/tsconfig.json` sets `nodenext` for modules, as the engine's does, over the `bundler` setting of Expo's base.
+**Rejected** — Expo's setting, which accepts an import without its `.ts` ending.
+**Why** — `CLAUDE.md` says `pnpm test` refuses such an import, and the phone's tests run in Node, where it fails.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D105 · 2026-12-23 · `pnpm phone` updates the generated project in place
+
+**Decision** — `pnpm phone` runs `expo prebuild --no-clean` before the build, so what is added or changed in `phone/app.json` reaches the app. After something is removed from `app.json`, which this step leaves in the project, after a change to `phone/always-bundle.cjs`, or a new version of `expo` or `react-native`, the developer deletes `phone/android/`.
+**Rejected** — `expo prebuild` as it comes, which deletes the project and makes it again each time; deleting the folder by hand after every change to `app.json`.
+**Why** — Without this step an old configuration was installed and reported as a success. Making the project again each time takes the build from about four seconds to thirty when little has changed.
+
+Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)

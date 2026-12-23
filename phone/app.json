@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Nine Bars",
+    "slug": "nine-bars",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "plugins": ["./always-bundle.cjs"],
+    "android": {
+      "package": "net.erezschatz.ninebars"
+    }
+  }
+}

@@ -1,3 +1,8 @@
 node_modules/
 # MLB's data, downloaded by `pnpm fetch:game`; not ours to publish (task 05)
 engine/test/mlb-*.json
+
+# Expo and the Android project it generates from phone/app.json
+.expo/
+phone/android/
+expo-env.d.ts

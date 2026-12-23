@@ -1,0 +1,18 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    // The app is checked without Node's globals and a browser's: the phone has neither.
+    // `process` and `require` still pass, because Expo's own types declare them; on the
+    // phone, `process` has only `env`, and `require` finds none of Node's modules.
+    "lib": ["ESNext"],
+    "types": ["react-native"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

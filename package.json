@@ -5,8 +5,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "tsc --noEmit && node --test \"engine/test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "test": "pnpm typecheck && node --test \"engine/test/**/*.test.ts\" \"phone/test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p phone && tsc --noEmit -p phone/test",
+    "phone": "pnpm --dir phone android",
     "test:gate": "node --test .claude/hooks/check-unit.test.mjs",
     "fetch:game": "node scripts/fetch-mlb-game.mjs",
     "record": "node scripts/compile-record.mjs",

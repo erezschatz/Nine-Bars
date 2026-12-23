@@ -41,12 +41,17 @@ Five parts; §10 has the table. Phase 1 builds the first two.
 | Dependency | What it replaces | Why |
 |---|---|---|
 | Node 22.18 or later | a TypeScript build step | Node runs `.ts` files directly by stripping the types, so nothing is compiled or bundled before the engine runs, and the engine needs nothing installed to run. |
-| `typescript` (development only) | the editor as the only place a type error shows | Node strips types without checking them. `tsc --noEmit` checks them, as the first half of `pnpm test`. It writes no files. |
-| pnpm (development only) | npm | Installs the two development dependencies and runs the scripts, at the version `packageManager` in `package.json` names. The developer's choice. |
+| `typescript` (development only) | the editor as the only place a type error shows | Node strips types without checking them. `tsc --noEmit` checks them, for the engine and the phone, as the first half of `pnpm test`. It writes no files. |
+| pnpm (development only) | npm | Installs the development dependencies and the phone's packages, and runs the scripts, at the version `packageManager` in `package.json` names. The developer's choice. |
 | `@types/node` (development only) | — | Node's own type definitions, so the checker can read the tests, which import `node:test`. |
 | `node --test` | a test framework | Built into Node. |
-| The phone framework | — | Not chosen yet: React Native (Expo) or Kotlin. Task `06` chooses it; its rows are added to this table then. The board is the fold running live on the draft, so a Kotlin phone means a second engine or a web view running the TypeScript one. |
+| `expo` (phone) | a hand-kept Android project | Generates and builds the Android project from `phone/app.json`, and bundles the TypeScript, the engine's included, from source. Its device features (SQLite, haptics) are packages of their own, each added with its own row by the step that needs it. |
+| `react-native` (phone) | an Android interface written in Kotlin | Draws native Android views from TypeScript, so the phone calls the engine as it is, with no second engine and no bridge. |
+| `react` (phone) | — | What React Native components are written in. |
+| `@types/react` (development only) | — | React's type definitions, for the checker. |
 | SQLite on the phone | a hand-kept file format | The same schema later runs on the server (§7). |
+
+The phone is Android only. `phone/android/` is generated from `phone/app.json`, is ignored by git, and is never edited; `pnpm phone` carries what is added or changed in `app.json` into it before each build, and `docs/SETUP.md` says when it has to be deleted and made again. The phone imports the engine by its path, `../../engine/src/`; `phone/metro.config.cjs` tells the bundler to read that folder, and `phone/always-bundle.cjs` makes every Android build bundle the JavaScript again, so a change to the engine alone reaches the phone.
 
 The engine's TypeScript uses only syntax Node can strip: no `enum`, no `namespace`, no parameter properties. Imports name the file with its `.ts` ending. The checker refuses anything else (`erasableSyntaxOnly` in `tsconfig.json`).
 

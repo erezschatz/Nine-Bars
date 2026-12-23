@@ -1,0 +1,8 @@
+{
+  // The phone's tests run in Node, so they alone are checked with its types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "react-native"]
+  },
+  "include": ["**/*.ts"]
+}
