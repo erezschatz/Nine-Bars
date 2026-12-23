@@ -250,6 +250,8 @@ interface Pitch { outcome: PitchOutcome }
 
 Walk, strikeout and K-vs-ꓘ are derived from this array. The scorer never taps "walk" or "strikeout".
 
+A pitch the batter puts in play, and a pitch that hits him, have no outcome: the batter's advance says what happened, and neither pitch is in the array. A pitcher's pitch count from the fold (§4.2) is therefore short of the official one by one for each such pitch: 52 of 247 in the one real game folded so far (task `05`).
+
 ### 2.4 Baserunning timing
 
 Two situations that must stay distinguishable afterwards:
@@ -715,6 +717,8 @@ Only finished games (§4.1) count as results. Unfinished games are listed as unf
 - the leader in each column, calculated columns included
 
 **Import** (tried once in phase 1, as task `05`, to get real games as engine tests; the import itself is not phase 1): MLB's play-by-play converted into a Nine Bars log. It gives any MLB game as a scorecard, a comparison of a scored card against the official scorer, and real games as tests for the engine. It is an import only, never a live fill of a game being scored.
+
+Tried on one game, Rays at Royals on 1 July 2026: MLB's game feed (`api/v1.1/game/{gamePk}/feed/live`) is downloaded as it comes by `pnpm fetch:game`, to `engine/test/mlb-824094.json`, and `engine/test/mlb.ts` converts it, listing whatever it cannot convert. The feed is MLB's data and is not in the repository; where it is missing, the tests that read it are skipped. Folded, the game has the official line score, the batter and the pitcher MLB names for every plate appearance, and every pitcher's official line but his pitch count (§2.3).
 
 ---
 

@@ -8,6 +8,7 @@
     "test": "tsc --noEmit && node --test \"engine/test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "test:gate": "node --test .claude/hooks/check-unit.test.mjs",
+    "fetch:game": "node scripts/fetch-mlb-game.mjs",
     "record": "node scripts/compile-record.mjs",
     "changelog": "node scripts/compile-changelog.mjs",
     "prepare": "git config core.hooksPath .githooks"

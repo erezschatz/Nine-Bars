@@ -702,3 +702,99 @@ Source: [tasks/pnpm-and-the-agent-runs-the-tests.md](../tasks/pnpm-and-the-agent
 **Why** — The developer's ruling on 2026-12-21: the agent's session runs on the same Mac, so the developer's run was the same tests on the same machine, and checked nothing the agent's run had not. What is the developer's is to approve, and to run what needs the phone. Task files already written keep the boxes they had; no open task has such a box.
 
 Source: [tasks/pnpm-and-the-agent-runs-the-tests.md](../tasks/pnpm-and-the-agent-runs-the-tests.md)
+
+## D86 · 2026-12-21 · The game: picked at random from one random 2026 date
+
+**Decision** — Rays at Royals, 1 July 2026 (gamePk 824094, 4-0 to Tampa Bay in nine innings): a date drawn at random from the 2026 regular season, then one game drawn at random from its finished nine-inning games. The developer asked for a 2026 game, "as random as you want".
+**Rejected** — the one game that day that went to extra innings (Tigers at Yankees, eleven); choosing a game for what it contains.
+**Why** — An extra-innings game needs the placed runner, which is fenced (`docs/SPEC.md` §2.6). A game picked for its plays would show only the cases expected; a random one shows what an ordinary game holds.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D87 · 2026-12-21 · The fixture is MLB's whole game feed, saved byte for byte
+
+**Decision** — `engine/test/mlb-824094.json` is the response of `api/v1.1/game/824094/feed/live` as MLB sent it, 725,641 bytes. It holds the plays, the box score (the lineups and each pitcher's line) and the line score. It sits in `engine/test/` itself.
+**Rejected** — the three smaller calls (`playByPlay`, `boxscore`, `linescore`) as three files; a fixture trimmed to the fields read; a folder `engine/test/fixtures/`.
+**Why** — The box asks for the play-by-play "as MLB's API returns it". One call gives everything the conversion and the comparison read, from one moment, so the official record and the plays cannot disagree by having been fetched apart. A trimmed file would be our reading of MLB, not MLB's. A new folder under `engine/` is a decision of its own, and one file does not need one.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D88 · 2026-12-21 · Runner movements: one advance each, and the force chain decides what is forced
+
+**Decision** — Each of MLB's runner movements becomes one advance: `originBase` gives the runner (the batter when it has none), `start` the `from`, `end` (or `isOut`) the `to`. The batter's first step takes its cause from the play's result: a hit or an out `batted`, `field_error` `error`, `fielders_choice` and `force_out` `fielderschoice`, `hit_by_pitch` `forced` with the `hbp` flag. A strikeout or a walk writes no batter advance, since the count gives it. Every other step's cause is read from MLB's reason: `r_force_out` is `forced`, `r_caught_stealing_*` is `caught`, a move MLB marks as an error is `error`, and `r_adv_force`, `r_adv_play` and `r_adv_throw` are `discretionary` when the move is on a plate appearance's own result (a hit, an out, a walk). Where the force chain (`docs/SPEC.md` §4.4), run from where the batter lands, makes the same advance, a `discretionary` one is replaced by the chain's (`forced`, `origin: 'auto'`), as the draft would have it. Which bases have a runner is counted from MLB's own movements (who was there, and who came less who left), not read from the fold; who he is, the chain does not ask.
+**Rejected** — taking `r_adv_force` as `forced`; reading the bases from `foldEach`.
+**Why** — MLB writes `r_adv_force` for a runner who moved while the batter was out (a ground out with a runner going first to second). Nine Bars has no force there: with the batter out the chain makes none, and the scorer's tap is the cause. Reading the bases from the fold would make the engine choose the causes it is then tested on.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D89 · 2026-12-21 · A caught stealing is a baserunning entry, timed by the pitch MLB marks
+
+**Decision** — A runner retired or moved by an event in the middle of a plate appearance is a `BR` entry, logged before that plate appearance. When the pitch before the event is marked `runnerGoing`, it happened on that pitch: `onPitch: true`, with `pitchesThrown` the pitches before it. Otherwise it happened between pitches.
+**Rejected** — `onPitch: false` for every such event; counting the pitches up to the event.
+**Why** — MLB puts the event after the pitch the runner went on. Counting to the event would place the steal one pitch late (`docs/SPEC.md` §2.4).
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D90 · 2026-12-21 · What the conversion does not convert, it lists, and it leaves the play out
+
+**Decision** — A play holding anything the conversion has no rule for is left out of the log whole, and a line naming it, with MLB's description of the play, goes into `unconverted`. A starter at a position with no Nine Bars value is listed too, and the lineup kept. The lines are these, and no others:
+- `an event of kind …`: an event between pitches of a kind it does not know.
+- `a pitch with the call …`: a pitch call it does not know.
+- `a foul bunt for the third strike`.
+- `a runner moving on a pitch in the middle of a plate appearance`: a runner movement MLB attaches to a pitch that is not the last.
+- `a runner moving on the event …`: a runner movement attached to a pitching change, a substitution or a defensive switch.
+- `a pitching change in the middle of a plate appearance`, `a substitution in the middle of a plate appearance`: either after the first pitch.
+- `a pitching change that names no pitcher`, `a … with no player, batting slot or position`: a change of player the conversion cannot place.
+- `a play that does not end on a pitch`: such as a half inning ended by a caught stealing or a pickoff with the batter still up. The whole play is left out, the out with it.
+- `a plate appearance ending in …`: a play result it does not know.
+- `a … that the count alone does not give`: a strikeout or walk that ends anywhere but where the count puts the batter, such as a dropped third strike.
+- `a runner's move for the reason …`: a runner's move it has no cause for. A steal comes here by its reason (`r_stolen_base_*`), and a wild pitch, a passed ball or a balk by its event: MLB gives those the reason `r_adv_play`, the same as a runner advancing on a hit.
+- `the … lineup: … starts at position code …`.
+
+The runners of a play left out are still moved on the conversion's bases, so the plays after it are read against the bases MLB has.
+
+Pickoff throws that retire no one, mound visits, batter timeouts and game advisories are no entry (`docs/SPEC.md` §2.4).
+**Rejected** — converting a change in the middle of a plate appearance as if it came before it (§2.1, fenced); guessing a cause for an unknown reason.
+**Why** — Moving a change before the plate appearance would credit pitches thrown before it to the wrong pitcher with nothing said. A guess would make the comparison pass or fail for a reason no one wrote down. None of these happened in this game; the rules for them are the next game's to write.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D91 · 2026-12-21 · Beyond the line score, each plate appearance's batter and pitcher and each pitcher's line
+
+**Decision** — The test also checks that every plate appearance has the batter and the pitcher MLB's `matchup` names, and that every pitcher's folded line (`pitchingTally`) is his line in the box score.
+**Rejected** — comparing the line score alone.
+**Why** — The promise is knowing where the engine does not agree with the official record. The line score tests runs and outs; the batter and pitcher test the lineup, the substitutions and the pitching changes, which the line score cannot see. Both are a few lines over the same fixture. They found the one disagreement: the pitch count.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D92 · 2026-12-21 · The pitch count gap is measured, not fixed
+
+**Decision** — A pitch put in play, or one that hits the batter, has no outcome in Nine Bars, so it is in no entry and in no pitcher's count. The test asserts each pitcher's official count less those pitches (52 of 247 in this game), and `docs/SPEC.md` §2.3 says so.
+**Rejected** — adding an outcome for a ball in play to `Pitch` in this task.
+**Why** — That changes the entry schema (§2.3) and what the scorer taps. It is a choice for a task of its own, not something a trial import decides on the way.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D93 · 2026-12-21 · A pinch hitter or runner is given the DH's position
+
+**Decision** — MLB's positions 11 (pinch hitter) and 12 (pinch runner) become `'DH'`, as the tests' `sub` does. When the player later takes the field, MLB's `defensive_switch` becomes a substitution that names no player, with his new position.
+**Rejected** — leaving the substitution out; adding a position.
+**Why** — `Position` has no value for either (`docs/SPEC.md` §2.1), and nothing in the fold reads a position.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D94 · 2026-12-23 · Real games are kept as engine tests
+
+**Decision** — The developer's: real games stay as engine tests for as long as they are useful as tests. One that comes to differ, or that a change makes wrong to keep, is thrown away then.
+**Rejected** — dropping the game now that the trial is over.
+**Why** — It is only a test: keeping it costs nothing, and it can be removed whenever it stops being worth having.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)
+
+## D95 · 2026-12-23 · MLB's feed stays out of the repository
+
+**Decision** — `engine/test/mlb-824094.json` is kept on the development machine and ignored by git. `pnpm fetch:game` (`scripts/fetch-mlb-game.mjs`) downloads it. Where it is missing, the eleven tests that read it are skipped, each saying how to get it. The developer's ruling, after the feed had been in a local commit that was never pushed; that commit was undone and made again without it.
+**Rejected** — committing the feed as a fixture; downloading it from inside the tests.
+**Why** — The feed is MLB's data and carries MLB Advanced Media's copyright notice; the repository is public and under the MIT licence, which cannot cover it. The project uses MLB's API and does not publish MLB's data. A test that goes to the network fails when the network does.
+
+Source: [tasks/05-a-real-game-through-the-engine.md](../tasks/05-a-real-game-through-the-engine.md)

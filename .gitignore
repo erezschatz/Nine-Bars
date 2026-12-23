@@ -1,1 +1,3 @@
 node_modules/
+# MLB's data, downloaded by `pnpm fetch:game`; not ours to publish (task 05)
+engine/test/mlb-*.json
