@@ -879,3 +879,99 @@ Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-fr
 **Why** — Without this step an old configuration was installed and reported as a success. Making the project again each time takes the build from about four seconds to thirty when little has changed.
 
 Source: [tasks/06-choose-the-phone-framework.md](../tasks/06-choose-the-phone-framework.md)
+
+## D106 · 2026-12-23 · The draft is the scorer's gestures, and the engine reads them
+
+**Decision** — The draft is a list of gestures (a pitch, a chip moved, a chip put out). `engine/src/draft.ts` reads it into entries, chips, outs, count and prompt, each time it is asked (`docs/SPEC.md` §3.4).
+**Rejected** — The phone building the advances itself as the scorer taps. A draft that holds half-built entries and is edited in place.
+**Why** — Which runner is forced and whether an out was a force are rules, and no rule lives in `phone/`. A list of gestures stores nothing derived, undo is dropping the last one, and the saved draft of task `09` is that list.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D107 · 2026-12-23 · What a gesture does not say is read by default, not asked
+
+**Decision** — The causes the taps leave open are read as `docs/SPEC.md` §3.4 lists them: a runner moving alone stole or was caught stealing; a runner forced to go and put out from his base was out on a force, and the batter then reached on a fielder's choice; any other batter who lands has a hit.
+**Rejected** — Asking the scorer for the cause. Leaving a force out as `discretionary`, which would count a run that scores on the third out and call the batter's fielder's choice a single.
+**Why** — There is no "in play" button and no out menu (§6.6), so the board has to be read. The plays read wrongly are fenced in §3.4. Some have the cause alone wrong. Others can have the score wrong: a runner caught just before a ball in play; a run in just before a ball in play that made the third out; and, as in any entry, a run in before a third out by a tag when the entry holds another out by the batter or on a force (§4.8). A walk-off on an error the batter goes all the way round on counts too many runs if he is moved straight home. The first two need a ball in play to have a gesture, which §6.6 rules out; the third needs an order between runners in the entry, which §4.8 leaves until a game needs it.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D108 · 2026-12-23 · An out does not run the force chain again
+
+**Decision** — The chain runs when the batter's chip lands, on the outs the draft has by then. An out put in later takes back that runner's automatic advance and no other. A runner sent to the base the chain gave him is confirmed there, and an out after that is not a force.
+**Rejected** — Running the chain again at each out, so that both orders give one board.
+**Why** — With the bases loaded and the runner from first forced at second, the runner from third has nearly always scored and the one from second is on third. Running the chain again would send both back in front of the scorer, who would have to move them again. The two orders differ on the board, before the seal. Confirming is the one way to say that a runner got there and was put out going on, which decides whether a run counts.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D109 · 2026-12-23 · A pitch waits for the runners before it
+
+**Decision** — While two runners stand on one base, or one has passed another, a pitch is not taken, and the note says who is in the way with the seal's own line. Everything else about legality is still checked only at the seal (`docs/SPEC.md` §3.1).
+**Rejected** — Taking the pitch and refusing the seal later. Keeping the runners' entry open across the pitch.
+**Why** — A pitch closes the runners' entry, so no later move could put it right, and the only way out was to undo everything since. No pitch is thrown with the runners like that. An entry left open across a pitch would no longer say which moves came before it. A pitch dropped without a word would leave the count one short, so it is said.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D110 · 2026-12-23 · Undo and the refused seal come with the board
+
+**Decision** — This task builds undo of the last gesture, and a seal that is refused with the first of `sealIssues` and leaves the draft open. Rolling back one automatic advance and reopening a sealed play stay in task `08`, with its boxes.
+**Rejected** — An undo button that does nothing until task `08`. A seal that writes whatever the draft holds.
+**Why** — The board has the button, and three half innings cannot be played without taking back a wrong tap. A seal with no check would put plays in the log that the engine calls impossible.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D111 · 2026-12-23 · A chip is dragged, or tapped and then its base
+
+**Decision** — Both move a chip. With nothing selected a tap on a base is the batter's, as `OUT` is. `OUT` is on the board, in the corner on the thumb's side, and chips stand beside their bases.
+**Rejected** — Dragging alone. Tapping alone. `OUT` as a fifth key of the keypad, next to `foul`.
+**Why** — Dragging is what moving a chip looks like; tapping is one tap for a single, and `OUT` needs a selection by tap in any case. A chip on top of its base would hide the base from a tap.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D112 · 2026-12-23 · A tick from `expo-haptics`, one for each gesture
+
+**Decision** — `expo-haptics` gives the light tick, and two of them 120ms apart are the automatic run. A gesture that brings both a landing and an automatic run gives the run's. `expo-keep-awake` keeps the screen on, as §6.2 has it.
+**Rejected** — React Native's `Vibration`. A tick for every chip of a cascade.
+**Why** — `Vibration` sets a length and not a strength. Four ticks in 300ms are a buzz, in which the double tick could not be told apart.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D113 · 2026-12-24 · The app is light or dark as the phone is set
+
+**Decision** — The app has a light and a dark set of colours and follows the phone's own setting, also when it changes while the app is open. The developer decided this.
+**Rejected** — Dark always, which the agent had built without asking or recording it. Light always. A switch in the app.
+**Why** — Games are scored by day and by night, and a dark screen is hard to read in sunlight. The phone already has the setting.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D114 · 2026-12-24 · The next batter waits on deck, on the board
+
+**Decision** — The batter who comes up next is a chip in a circle at the lower left of the board from the start of the at-bat, and goes to the plate at the seal. Tapping him, or dragging him to the plate, seals as "next batter" does. The engine says who he is (`onDeck` in `readDraft`).
+**Rejected** — Leaving the plate empty with no one in sight until the seal, as it was. Bringing him to the plate as soon as the play looks over. Letting him be dragged straight to a base. A word beside the circle.
+**Why** — The developer found that a batter who comes out of nowhere at a tap is not intuitive, and asked that he be seen waiting his turn. Whether the play is over only the scorer knows: the batter who landed on first may still go on. Two chips that could be the batter would leave a tap on a base with two meanings. A drag from the deck to a base would be a seal and a hit in one gesture, which no one asked for. Who is next depends on the third out and on the end of the game, which are rules.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D115 · 2026-12-24 · A tap on home can mean "come up", not only "home run"
+
+**Decision** — With no chip selected, a tap on home while no one stands at the plate, or once the half or the game has ended on the bases, calls for what comes next, as a tap on the batter on deck does. The first tap on home right after a tap that called for him does not move the batter; the note says a second one is a home run (`docs/SPEC.md` §6.6).
+**Rejected** — Every such tap moving the batter home, as elsewhere. A first tap that only selects the batter on deck. Ignoring taps for a time after he comes up. Asking again after "next batter" too: the button is not a chip that is then sent somewhere, and a home run on the first pitch is tapped right after it.
+**Why** — A chip is moved by tapping it and then where it goes, so the scorer who wants the next batter at the plate may tap him and then the plate. That read as a home run, and a tap on the empty plate sent home the batter who had just walked. After a third out on the bases it gave the batter still standing there a home run in a half that was over. Selecting him first would make a second tap necessary where one is enough. The price: a batter who lands and then scores in the same play has to be tapped before home.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D116 · 2026-12-24 · The smallest screen is 360 by 740dp
+
+**Decision** — The board is laid out, and tested, for a screen of at least 360 by 740dp.
+**Rejected** — A layout that also keeps the chips apart on shorter phones.
+**Why** — On a phone 640dp tall the chips on first and second would cover each other, and at 700dp they still would in some orders of tapping. The scorer's phone, a Pixel 10, is far taller, and the app has one user. A second layout would be built for no one.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D117 · 2026-12-24 · A pitch after the play is over is the next batter's, and undo goes back past a seal
+
+**Decision** — Once a plate appearance or a half is over, a pitch seals the play and is the next batter's first. "Next batter" stays for when something else comes first. Undo takes back one tap, whatever it did, a seal among them, back to the start of the game. This supersedes the part of *Undo and the refused seal come with the board* that left taking back a sealed play to task `08`; its other parts stand, and so do that task's boxes. The developer asked for both after playing on the phone.
+**Rejected** — A seal by the button alone, as built first. A seal by itself as soon as the batter is out or on base. An undo that stops at the seal.
+**Why** — The button was one more tap for every batter, and said nothing the next pitch does not say. A play sealed by itself would close the time in which runners are moved. A pitch tapped by mistake now seals a play, so undo has to reach past it.
+
+Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)

@@ -3,7 +3,7 @@
 // runner 0, the chip that was on no base when the entry began; who he is does not matter
 // here, and `playOf` gives it beside the result.
 
-import { countOf, type Pitch, type PitchOutcome } from './count.ts';
+import { countEnds, type Pitch, type PitchOutcome } from './count.ts';
 import type { Advance, PlateAppearanceEvent } from './entries.ts';
 
 export type PlateAppearanceResult =
@@ -31,13 +31,13 @@ export function batterAdvances(advances: Advance[]): Advance[] {
 // A dropped third strike is still a strikeout, as official scoring has it. What the
 // batter's explicit advance overrides is the out, not the strikeout (§2.7).
 export function isStrikeout(pitches: Pitch[]): boolean {
-  return countOf(pitches).strikes === 3;
+  return countEnds(pitches) === 'strikeout';
 }
 
 // The pitch that made the third strike decides K against ꓘ.
 export function strikeoutKind(pitches: Pitch[]): StrikeoutKind | null {
   for (let i = 1; i <= pitches.length; i++) {
-    if (countOf(pitches.slice(0, i)).strikes === 3) return kindOf(pitches[i - 1].outcome);
+    if (isStrikeout(pitches.slice(0, i))) return kindOf(pitches[i - 1].outcome);
   }
   return null;
 }
@@ -67,7 +67,7 @@ export function isHitByPitch(advances: Advance[]): boolean {
 
 // Four balls are a walk unless the batter's advance says he was hit by the pitch.
 export function isWalk(pitches: Pitch[], advances: Advance[]): boolean {
-  return countOf(pitches).balls === 4 && !isHitByPitch(advances);
+  return countEnds(pitches) === 'walk' && !isHitByPitch(advances);
 }
 
 // The base the batter reached on his own hit: the first base his batted advance reached.

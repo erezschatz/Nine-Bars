@@ -61,6 +61,11 @@ export function batterUp(state: GameState): PlayerId | null {
   return state.lineups[side][state.battingSlot[side] - 1]?.player ?? null;
 }
 
+// The slot that bats after this one.
+export function slotAfter(slot: number): number {
+  return (slot % 9) + 1;
+}
+
 // The batter a plate appearance is credited to: who is up, when he can be named. He
 // cannot when the lineup has no one in the slot, and when he is already a chip on the
 // bases (placed there by hand, then due up): a player is one chip, so the batter's chip

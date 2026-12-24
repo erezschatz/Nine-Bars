@@ -48,6 +48,8 @@ Five parts; §10 has the table. Phase 1 builds the first two.
 | `expo` (phone) | a hand-kept Android project | Generates and builds the Android project from `phone/app.json`, and bundles the TypeScript, the engine's included, from source. Its device features (SQLite, haptics) are packages of their own, each added with its own row by the step that needs it. |
 | `react-native` (phone) | an Android interface written in Kotlin | Draws native Android views from TypeScript, so the phone calls the engine as it is, with no second engine and no bridge. |
 | `react` (phone) | — | What React Native components are written in. |
+| `expo-haptics` (phone) | React Native's own `Vibration`, which gives a length and not a light tick | The ticks of §6.2. |
+| `expo-keep-awake` (phone) | — | Keeps the screen on while a game is scored (§6.2). |
 | `@types/react` (development only) | — | React's type definitions, for the checker. |
 | SQLite on the phone | a hand-kept file format | The same schema later runs on the server (§7). |
 
@@ -69,7 +71,9 @@ Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat th
 | **Log** | A game's entries, in order. The log is the game; everything else is computed from it. |
 | **Fold** | Reading the log from the first entry to the last and computing something from it: the current state, a box score, a player's totals. |
 | **Draft** | The play being entered right now. Nothing in it is saved to the log yet. |
-| **Seal** | Saving the draft to the log. Happens when the next batter is pulled or the inning ends. |
+| **Gesture** | One thing the scorer does to the draft: a pitch, a chip moved to a base, a chip put out. The draft is the list of them (§3.4). |
+| **Seal** | Saving the draft to the log. Happens when "next batter" ("end inning", "end game") is tapped, the batter on deck is called up, or a pitch follows the end of the play (§3.2). |
+| **On deck** | The batter who comes to the plate next. His chip waits in the circle at the lower left of the board (§6.4). |
 | **Diary** | The games the scorer has scored, and anything computed from them. |
 | **Pre-game stats** | A player's official numbers as they stood before the game being scored. Fetched from MLB, shown when hovering the player on the card. |
 | **Daily capture** | The server saving, once a day, the stats MLB cannot give for a past date (wRC+, wOBA, WAR). |
@@ -306,13 +310,13 @@ The fold does not need this, but play-by-play cannot reconstruct it afterwards, 
 
 Live entry is a **draft**: a fully reversible scratch space holding the current batter's pitches, any baserunning during his plate appearance, the action that ends it, and the advances that follow. At the seal it becomes one or more log entries.
 
-The board shows **the draft folded over the last sealed state**. Undo within the current play is just editing the draft; nothing is saved, so it is free.
+The board shows **the draft folded over the last sealed state**. Undo takes back one tap, whatever the tap did: a gesture, a seal, or a pitch that sealed the play before it. It goes back past seals, to the start of the game, since the phone keeps the game as it stood before each tap, in memory.
 
 Lineups, substitutions and pitching changes do not go through the draft. They are entered in their own panel and saved as entries at once.
 
 ### 3.1 The draft may be illegal
 
-**The draft may hold states baseball does not allow**: two chips on third, the batter landing on an occupied base. Legality is checked only at the seal (§5.1).
+**The draft may hold states baseball does not allow**: two chips on third, the batter landing on an occupied base. Legality is checked only at the seal (§5.1), but for one thing: a pitch waits while the runners who moved before it could not be sealed as they stand (§3.4).
 
 This matches how scoring happens: the scorer knows the batter pulled into second before sorting out where the runner from first ended up.
 
@@ -320,8 +324,9 @@ This matches how scoring happens: the scorer knows the batter pulled into second
 
 A real baseball moment, not a UI invention:
 
-- **"Next batter" pulled** ⇒ the draft is sealed into the log.
-- The window between *batter landed* and *next batter pulled* matters: it is where a trail runner goes first-to-third, scores, or is thrown out on the throw. §6.4 protects it physically.
+- **"Next batter" pulled** ⇒ the draft is sealed into the log. Tapping the batter on deck, or dragging him to the plate, is the same.
+- **A pitch after the play is over** ⇒ the same, and the pitch is the next batter's first: no one throws to a batter whose turn has ended. It opens the next half in the same way after a third out. A play that cannot stand is not sealed by it, and the line above the buttons says why. After the last play of the game it does nothing. The button is needed only when something other than a pitch comes first.
+- The window between *batter landed* and *next batter pulled*, or the next pitch, matters: it is where a trail runner goes first-to-third, scores, or is thrown out on the throw. §6.4 protects it physically.
 - When the fold reports the half is over, the prompt becomes **"end inning"**. Same mechanic, different label.
 
 ### 3.3 Reopen and amend
@@ -332,6 +337,33 @@ A real baseball moment, not a UI invention:
 Both are the same operation at different distances. Because entries carry no derived context (§2.1), folding again recomputes innings, slots, pitchers, outs, score and occupancy for everything after, with no manual bookkeeping.
 
 > **5% fenced.** Walk-off: the fold detects the winning run during a plate appearance and stops further advancement, except on a home run (§4.8); "end game" replaces "end inning".
+
+### 3.4 What the draft holds, and how it is read
+
+The draft is the list of the scorer's **gestures** since the last seal, in order. Nothing read from them is kept beside them.
+
+```typescript
+type Gesture =
+  | { kind: 'pitch'; outcome: PitchOutcome }
+  | { kind: 'move'; chip: Runner; to: 1 | 2 | 3 | 4 }
+  | { kind: 'out'; chip: Runner };
+
+readDraft(sealed, gestures, idAt)        // the entries a seal would add, the chips, the outs, the count, the prompt, who is on deck
+addGesture(sealed, gestures, gesture)    // the draft with it, or the same draft when it has nothing to act on
+```
+
+A `chip` is named by the base it held when the draft began, `0` for the batter, and keeps that name until the seal. Reading the gestures needs the rules, so it is the engine's (`engine/src/draft.ts`). Taking back a gesture is reading the list without it. A gesture with nothing to act on is not taken by the draft (the phone gives a pitch after the play to the next batter, §3.2): a pitch after the plate appearance or the half is over, a pitch while two runners stand on one base or one has passed another (no pitch is thrown then, and the entry it would close could never be sealed; the line above the buttons says who is in the way, as at the seal), a chip already out, a chip home on the scorer's own move, a chip sent to a base it is on or past. A chip the machine brought home can still be put out.
+
+What a gesture does not say, and how it is read:
+
+- **The runners the batter forces.** The chain of §4.4 is run each time his chip lands, on the bases as they then stand; of two chips on one base, the lead runner's goes first and the other's after it. A runner it moved whom the scorer then moves further or puts out is the scorer's advance, from where he stood before (§2.2). One the scorer sends to the very base it moved him to is confirmed there: the forced advance stands, his chip is no longer outlined, and an out after it is made from that base. The batter going on to another base settles the runners in the same way: they had reached the bases he pushed them to, so only the advance he then causes is taken back.
+- **An out and the other runners.** The chain is not run for an out. Put in before the batter lands, an out leaves the runners ahead of it unforced, and the scorer moves those who ran. Put in after, it takes back that runner alone: the others ran when the ball was hit, and stay where the board showed them go. With the bases loaded and the runner from first out at second, the first order leaves the runner from third on third, the second has him home. The board shows which before the seal.
+- **A runner who moves while the batter is up.** If a pitch follows, he moved on his own: a baserunning entry, before the plate appearance. If the batter's chip moves with no pitch in between, or the count has ended his turn, it is one play with the batter's. If neither has happened at the seal, he moved on his own; when that was the third out, the batter's turn is discarded (§4.5).
+- **His cause.** On his own, or on a walk or a strikeout, an advance is `stolen` and an out that is no force `caught`; on a batted ball both are `discretionary`. A move of his own is put on the pitch just entered (§2.4), or before the first pitch when there is none.
+- **A force out.** On a batted ball or a dropped third strike, a runner put out from the base he began on is out on a force when he had to leave it for a batter who reached first, or who was put out after him; the force is off once a runner behind him is out. One moved to a base first, or confirmed on it, and then put out was not forced: a runner from second thrown out at home on a single is sent to third, then put out. No out on a walk is a force.
+- **The batter's cause.** `batted`, or `fielderschoice` when he lands on first and a runner was out on a force. A later move of his in the same play is `discretionary`.
+
+> **5% fenced.** Four things these readings get wrong. (3) and (4) are wrong in the cause alone, but for one play under (4); (1) and (2) can be wrong in the score. Apart from these, a draft that makes the third out can lose a run as any entry can (§4.8), since the gestures' order between runners is not written in it. (1) A runner caught stealing or picked off, and the very next pitch put in play: no pitch lies between the gestures, so with the batter on first it reads as a force and a fielder's choice. (2) A steal, a wild pitch or a balk, and the very next pitch put in play: the runner's advance reads as part of the play. If he came home on it, and that play makes the third out with any out in it the batter's or a force, his run is not counted, though it was in before the pitch. No gesture tells the two apart: a ball in play has none of its own. The entry has to be corrected (§3.3). (3) A wild pitch, a passed ball or a balk reads as a steal, and a pickoff as caught stealing. (4) An error, a hit batter, and a fielder's choice with no force out read as a hit. The one play: a winning run in the bottom of the ninth or later on an error the batter goes all the way round on. Moved straight home he reads as a home run, on which every run counts (§4.8); moved to the base he reached first, and home after the winning run, the game ends on that run as it should. The flags of §6.7 are where the scorer will say so.
 
 ---
 
@@ -478,6 +510,7 @@ The most-tested part of the build.
 - walk-off truncation
 - baserunning timing round-trip: a steal on the 2-1 pitch and a pickoff between pitches reconstruct distinctly
 - a log with no leading `LINEUP` yields an issue and does not throw
+- the draft (§3.4): each reading, and that the chips stand where the fold puts them, over every draft of three gestures on several boards
 - a DH lineup and a pitcher-bats lineup both fold; the pitcher is right in both
 - `SUB`: the batter derived after a pinch hitter is the pinch hitter; a pinch runner takes the base; a slot that does not exist is an issue
 - `PITCHER`: outs and strikeouts before and after a change go to the right pitcher
@@ -505,7 +538,7 @@ A plate appearance or a baserunning entry is applied in this order:
 
 > **5% fenced.** A run stolen home on the pitch that is strike three for the third out counts, though by rule it does not: the baserunning entry is folded before the plate appearance it belongs to. If it comes up, the fold holds back the runs of a baserunning entry on the pitch until that plate appearance ends.
 >
-> **5% fenced.** Three plays where the fold drops a run that may count, all because an entry's advances carry no order between runners. (1) On a fly ball, a runner tags and scores, then another is doubled off for the third out: the batter's out is from base `0`. (2) A force out, then the batter tagged out past first for the third out, with a runner crossing before the tag: the force out is in the entry. (3) A ground ball with runners on first and third: the batter out at first, the runner from third across, and the runner from first tagged out going to third for the third out: the batter's out is from base `0`, so in a tie in the bottom of the ninth or later the walk-off is missed too. The fold cannot tell (3) from a 6-4-3 double play, where the batter's out is the third and the run does not count. If a game ever needs any of them, the entry gets an order between runners. Additive.
+> **5% fenced.** The fold drops a run that counts whenever it crossed before a third out made on a runner who was not forced, and another out of the same entry is the batter's before first or a force: an entry's advances carry no order between runners. Such plays are: (1) On a fly ball, a runner tags and scores, then another is doubled off for the third out: the batter's out is from base `0`. (2) A force out, then the batter tagged out past first for the third out, with a runner crossing before the tag: the force out is in the entry. (3) A ground ball with runners on first and third: the batter out at first, the runner from third across, and the runner from first tagged out going to third for the third out: the batter's out is from base `0`, so in a tie in the bottom of the ninth or later the walk-off is missed too. The fold cannot tell (3) from a 6-4-3 double play, where the batter's out is the third and the run does not count. (4) Strike three, a runner home, and another thrown out for the third out: the strikeout is the batter's out. If the runner is moved home before strike three is tapped, his run is an entry of its own and counts. (2) is the same with another runner tagged in place of the batter. If a game ever needs any of them, the entry gets an order between runners. Additive.
 
 ---
 
@@ -570,7 +603,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 ├─────────────────────────┤
 │                         │
 │        DIAMOND          │  ~55% — chips, always the same board
-│                         │
+│ (27)             (OUT)  │  the batter on deck; where a chip is put out
 ├─────────────────────────┤
 │  [ next batter ]  [↶]   │  seal + undo — deliberately OUT of the thumb arc (§6.4)
 ├─────────────────────────┤
@@ -583,13 +616,16 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 
 ### 6.2 Targets and feedback
 
+- The smallest screen the app is made for is 360dp wide and 740dp tall, which leaves the board about 330dp of height. On a shorter one chips can come closer than a touch target.
 - Minimum 48dp touch targets. Chips are visually small and carry a tap area well beyond their drawn size.
 - **Haptics carry state.** Light impact when a chip lands; a distinct double-tick when the machine auto-applies a run.
+- One gesture is felt once, when its chips have landed. When it brings both a landing and an automatic run, the run is felt. An out is not felt.
 - The screen stays awake for the whole session.
+- The app is light or dark as the phone is set, and changes with it while it is open. On a phone with three system buttons, the bar they stand in keeps its old colour until the app is next started; the buttons can be read. In both (`phone/src/look.ts`), text, chips, bases and `OUT` have a contrast of at least 4.5 to 1 with what they are drawn on, and the thin lines (the diamond's, and the one round "next batter") at least 3 to 1. A selected chip has a ring round it, which is seen against the board, at 4.5 to 1.
 
 ### 6.3 Provisional rendering
 
-Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback.
+Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback. A run the machine brought in waits beside the plate, outlined, until the seal; one the scorer brought in leaves at once. The batter who walks is filled: the count put him there, and no runner's advance is his.
 
 ### 6.3a Motion
 
@@ -603,8 +639,9 @@ Motion never blocks input: a tap during a cascade is taken, and the board ends i
 
 ### 6.4 Protecting the window after the batter lands
 
-- **"Next batter" sits outside the thumb arc**, above the keypad. It requires a deliberate reach.
+- **"Next batter" sits outside the thumb arc**, above the keypad. It requires a deliberate reach. A pitch seals a finished play too (§3.2), and the keypad is in the arc: a pitch tapped by mistake after ball four is taken back, with its seal, by one undo.
 - Undo sits beside it, equally reachable.
+- **The next batter is on the board all the while**, on deck: a chip in a circle at the lower left. When the play is over the plate is empty and he waits, since the runners may still move; at the seal he goes to the plate. Once the half is over it is the other side's batter who waits there. When the play ends the game no one does.
 
 ### 6.5 Notation
 
@@ -617,6 +654,8 @@ type Notation = 'uniform' | 'position';
 `uniform` writes his shirt number; `position` writes his fielding position. Both are legitimate, and uniform numbers fail outright on Jackie Robinson Day or in a local league with plain shirts. This is a **display setting**. Both come from the lineup in the log.
 
 ### 6.6 Out target
+
+A chip is moved by dragging it to a base or to `OUT`, or by tapping it and then the base or `OUT`. With no chip selected, a tap on a base or on `OUT` is the batter's. Two taps on home are not: when no one stands at the plate, or the half or the game ended on the bases with the batter still there, it does what "next batter" does, so a batter who goes on to score after landing is tapped first; and the first one after a tap on the batter on deck, or on home, that called for the next batter is taken as the same call, and the line above the buttons says that home again is a home run. The button is not such a tap: after it, home is a home run at once. A chip sent where it cannot go stays selected, so the next tap is still for it. Tapping an outlined chip and then the base it stands by confirms it there (§3.4). A chip stands beside its base, so the base can still be tapped. Tapping first after a third strike is the dropped third strike (§2.7).
 
 Tap a chip to select it (no selection ⇒ the batter), then `out`. There is no out menu, and no `single` / `double` / `in-play` buttons: moving the chip **is** the in-play declaration.
 

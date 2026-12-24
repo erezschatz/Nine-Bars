@@ -187,7 +187,7 @@ export function reconciled(log: GameEvent[]): boolean {
 // scored on: its own issues do not refuse the draft.
 export function sealIssues(sealed: GameEvent[], draft: GameEvent[]): Issue[] {
   const sealedSeqs = new Set(sealed.filter(hasPlace).map(entry => entry.seq));
-  const last = Math.max(0, ...sealedSeqs);
+  const last = lastSeq(sealed);
   const early: Issue[] = draft
     .filter(entry => hasPlace(entry) && entry.seq < last && !sealedSeqs.has(entry.seq))
     .map(entry => ({
@@ -208,6 +208,12 @@ export function sealIssues(sealed: GameEvent[], draft: GameEvent[]): Issue[] {
   });
   // In log order, as the queue has them; at one seq the placement comes first.
   return [...early, ...added].sort((a, b) => a.seq - b.seq);
+}
+
+// The last place taken in the log, 0 when there is none. Entries with no place in it are
+// passed over: the fold has reported them, and they do not stop the game being scored.
+export function lastSeq(log: GameEvent[]): number {
+  return Math.max(0, ...log.filter(hasPlace).map(entry => entry.seq));
 }
 
 function issueKey(issue: Issue): string {

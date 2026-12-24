@@ -45,3 +45,9 @@ export function countOf(pitches: Pitch[]): Count {
   }
   return { balls, strikes };
 }
+
+// What the count alone ends the plate appearance with, if it ends it.
+export function countEnds(pitches: Pitch[]): 'walk' | 'strikeout' | null {
+  const { balls, strikes } = countOf(pitches);
+  return balls === 4 ? 'walk' : strikes === 3 ? 'strikeout' : null;
+}

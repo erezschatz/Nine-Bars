@@ -14,7 +14,7 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [04-engine-validation-and-reconciliation](../tasks/04-engine-validation-and-reconciliation.md) — Engine: validation and reconciliation · done
 - [05-a-real-game-through-the-engine](../tasks/05-a-real-game-through-the-engine.md) — A real game through the engine · done
 - [06-choose-the-phone-framework](../tasks/06-choose-the-phone-framework.md) — Choose the phone framework · done
-- [07-phone-the-board-and-the-keypad](../tasks/07-phone-the-board-and-the-keypad.md) — Phone: the board and the keypad
+- [07-phone-the-board-and-the-keypad](../tasks/07-phone-the-board-and-the-keypad.md) — Phone: the board and the keypad · done
 - [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen
 - [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store
 - [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation

@@ -4,6 +4,8 @@
 
 Opened at the kickoff, 2026-12-19, by the developer. The draft of `docs/SPEC.md` §3: the play being entered is a scratch space that may be illegal until it is sealed, and a sealed play can be reopened.
 
+Left here by the review of task `07`: a third out made while two other runners stand on one base is refused at the seal until they are sorted out, though the half is over and their bases no longer matter (`engine/src/apply.ts`).
+
 **Promise** — The scorer can sort a play out in any order, is told plainly when it cannot stand, and can take back the play just sealed with one tap.
 
 **Acceptance**

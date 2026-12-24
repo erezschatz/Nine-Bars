@@ -3,11 +3,11 @@
 // count, the advances lead runner first, then the end of the plate appearance, the half
 // and the game.
 
-import { countOf } from './count.ts';
+import { countEnds, countOf } from './count.ts';
 import { batterAdvances, deriveResult, hitType } from './derive.ts';
 import type { Advance, BaserunningEvent, PlateAppearanceEvent, PlayerId } from './entries.ts';
 import { runnerName } from './shape.ts';
-import { REGULATION_INNINGS, battingSide, batterUp, copyState, lineupFolded, namedBatter } from './state.ts';
+import { REGULATION_INNINGS, battingSide, batterUp, copyState, lineupFolded, namedBatter, slotAfter } from './state.ts';
 import type { GameState, HalfInning, Report } from './state.ts';
 
 // What a play did, beside the state it leaves: the tallies read these (§4.2), so they
@@ -66,7 +66,6 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
   let appearanceEnded = false;
   let homeRun = false;
   if (event.kind === 'PA') {
-    const { balls, strikes } = countOf(event.pitches);
     const batter = batterUp(state);
     if (batter === null && lineupFolded(state)) {
       issue(`no batter can be derived for ${side} slot ${state.battingSlot[side]}`);
@@ -88,10 +87,10 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
         const cause = batterAdvances(advances)[0].cause;
         issue(`the plate appearance ended with no result: the batter's advance has cause ${cause}, which names none`);
       }
-    } else if (strikes === 3) {
+    } else if (countEnds(event.pitches) === 'strikeout') {
       appearanceEnded = true;
       advances.push(countAward('OUT'));
-    } else if (balls === 4) {
+    } else if (countEnds(event.pitches) === 'walk') {
       appearanceEnded = true;
       advances.push(countAward(1));
     } else {
@@ -162,7 +161,7 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
   }
   // Only the batter's own plate appearance ending moves the slot. A third out on the
   // bases in a baserunning entry leaves it, and the batter leads off next time (§4.5).
-  if (appearanceEnded) state.battingSlot[side] = (state.battingSlot[side] % 9) + 1;
+  if (appearanceEnded) state.battingSlot[side] = slotAfter(state.battingSlot[side]);
 
   // An out after the third is an issue, not an out: the tallies are given the half's three.
   const done: PlayDone = { state, outs: Math.min(outs, 3) - outsBefore, scored };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOf, type Pitch, type PitchOutcome } from '../src/count.ts';
+import { countEnds, countOf, type Pitch, type PitchOutcome } from '../src/count.ts';
 
 const pitches = (...outcomes: PitchOutcome[]): Pitch[] => outcomes.map(outcome => ({ outcome }));
 
@@ -26,4 +26,11 @@ test('four balls is a full count of balls, and later pitches do not move it', ()
 
 test('three strikes ends it, called or swinging, and later pitches do not move it', () => {
   assert.deepEqual(countOf(pitches('called', 'foul', 'swing', 'ball')), { balls: 0, strikes: 3 });
+});
+
+test('four balls end it with a walk, three strikes with a strikeout, and nothing else does', () => {
+  assert.equal(countEnds(pitches('ball', 'ball', 'ball', 'ball')), 'walk');
+  assert.equal(countEnds(pitches('called', 'foul', 'swing')), 'strikeout');
+  assert.equal(countEnds(pitches('called', 'foul', 'foul', 'ball', 'ball', 'ball')), null);
+  assert.equal(countEnds([]), null);
 });

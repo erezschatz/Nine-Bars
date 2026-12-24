@@ -1,19 +1,136 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { foldedLines, threeEntries } from './first-fold.ts';
+// The scorer's one screen (docs/SPEC.md §6): the strip, the board, the seal and undo, and
+// the pitch keypad.
+
+import { useMemo, useRef, useState } from 'react';
+import { StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as Haptics from 'expo-haptics';
+import type { Gesture } from '../../engine/src/draft.ts';
+import type { Runner } from '../../engine/src/entries.ts';
+import { Board } from './Board.tsx';
+import { gesture, homeCallsUp, newGame, seal, standing, undo, viewOf, type Game } from './game.ts';
+import { Key, Keypad } from './Keypad.tsx';
+import { inBothLooks } from './look.ts';
+import { CASCADE_MS, feltFor } from './motion.ts';
+import { practiceLineup } from './practice-game.ts';
+import { useLook } from './useLook.ts';
+
+const PROMPTS = { 'next-batter': 'next batter', 'end-inning': 'end inning', 'end-game': 'end game' };
 
 export function App() {
+  useKeepAwake();
+  const look = useLook();
+  const styles = sheets[look];
+  // The game and the chip chosen are held in refs beside the state, so two taps before a
+  // redraw both count.
+  const current = useRef(newGame(practiceLineup));
+  const [game, setGame] = useState(current.current);
+  const chosen = useRef<Runner | null>(null);
+  const [selected, setSelected] = useState(chosen.current);
+  const [said, setSaid] = useState<string | null>(null);
+  // The last tap called for the batter on deck, whether or not he could come.
+  const calledUp = useRef(false);
+  const view = useMemo(() => viewOf(game), [game]);
+
+  function select(chip: Runner | null) {
+    chosen.current = chip;
+    setSelected(chip);
+  }
+
+  function show(next: Game) {
+    current.current = next;
+    setGame(next);
+    calledUp.current = false;
+    select(null);
+    setSaid(null);
+  }
+
+  // Whether anything came of it.
+  function make(made: Gesture): boolean {
+    const before = current.current;
+    const next = gesture(before, made);
+    if (next === before) {
+      // The chip chosen stays chosen: the next tap is still meant for it.
+      if (made.kind === 'pitch') setSaid(standing(before));
+      return false;
+    }
+    feel(feltFor(viewOf(before).chips, viewOf(next).chips));
+    show(next);
+    return true;
+  }
+
+  function sendTo(target: 1 | 2 | 3 | 4 | 'OUT', chip: Runner): boolean {
+    return make(target === 'OUT' ? { kind: 'out', chip } : { kind: 'move', chip, to: target });
+  }
+
+  // With no chip selected a tap is the batter's (§6.6), but for two taps on home: one
+  // that calls for what comes next, and one after such a call, which means only that again.
+  function tapTarget(target: 1 | 2 | 3 | 4 | 'OUT') {
+    if (chosen.current !== null || target !== 4) return void sendTo(target, chosen.current ?? 0);
+    const now = viewOf(current.current);
+    if (homeCallsUp(now)) return void callUp();
+    if (!calledUp.current) return void sendTo(4, 0);
+    calledUp.current = false;
+    setSaid(`${now.chips.find(chip => chip.at === 0)?.label} is at bat; tap home again for a home run`);
+  }
+
+  // Whether the play was sealed.
+  function next(): boolean {
+    const before = current.current;
+    const sealed = seal(before);
+    if (sealed.game !== before) show(sealed.game);
+    else setSaid(sealed.refusal);
+    return sealed.game !== before;
+  }
+
+  function callUp(): boolean {
+    const came = next();
+    calledUp.current = true;
+    return came;
+  }
+
+  const batter = view.chips.find(chip => chip.chip === 0);
+  const note = said ?? (view.batterStays ? `${batter?.label} is still at bat, and leads off next time` : '');
+  const { balls, strikes } = view.count;
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Nine Bars</Text>
-      {foldedLines(threeEntries).map(line => (
-        <Text key={line} style={styles.line}>{line}</Text>
-      ))}
+      <StatusBar barStyle={look === 'dark' ? 'light-content' : 'dark-content'} />
+      <View style={styles.strip}>
+        <Text style={styles.stripText}>{view.half.side === 'top' ? 'Top' : 'Bottom'} {view.half.inning}</Text>
+        <Text style={styles.stripText}>{view.outs} out</Text>
+        <Text style={styles.stripText}>{balls}-{strikes}</Text>
+      </View>
+      <Board
+        chips={view.chips}
+        selected={selected}
+        onSelect={chip => select(chosen.current === chip ? null : chip)}
+        onTarget={tapTarget}
+        onDrop={sendTo}
+        onCallUp={callUp}
+      />
+      <Text style={styles.note} numberOfLines={2}>{note}</Text>
+      <View style={styles.actions}>
+        <Key label={view.over ? 'game over' : PROMPTS[view.prompt]} onPress={next} wide strong />
+        <Key label="undo" onPress={() => show(undo(current.current))} />
+      </View>
+      <Keypad onPitch={outcome => make({ kind: 'pitch', outcome })} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', padding: 32, gap: 8, backgroundColor: '#ffffff' },
-  title: { fontSize: 32, fontWeight: '700', color: '#111111' },
-  line: { fontSize: 20, color: '#111111' },
-});
+// Felt when the chips have landed.
+function feel(felt: 'run' | 'landing' | null) {
+  if (felt === null) return;
+  const tick = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  setTimeout(tick, CASCADE_MS);
+  if (felt === 'run') setTimeout(tick, CASCADE_MS + 120);
+}
+
+const sheets = inBothLooks(colors => StyleSheet.create({
+  // The app draws under the system's bars. 48 is the taller of Android's two bottom bars.
+  screen: { flex: 1, backgroundColor: colors.strip, paddingTop: StatusBar.currentHeight ?? 24, paddingBottom: 48 },
+  strip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 10 },
+  stripText: { fontSize: 24, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  note: { height: 44, paddingHorizontal: 16, paddingTop: 4, fontSize: 15, color: colors.accent, textAlign: 'center' },
+  actions: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, marginBottom: 8 },
+}));
