@@ -1089,3 +1089,11 @@ Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-
 **Why** — The agent's, from the law of the spec (§1): the log holds what happened on the field, and a note is what the scorer thinks of it. The developer has not ruled on it. Which table holds a note, how it finds its play after a correction, and how a play is marked on the phone stay task `28`'s.
 
 Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-and-notes-are-in-the-plan.md)
+
+## D131 · 2026-12-25 · A past date on the team table is answered as pre-game stats are
+
+**Decision** — With a past date picked, the team table asks, for each player of the team, what §9 asks for one player before a game: MLB's line over a date range for the counting and rate stats, and the daily capture's row for wRC+, wOBA and WAR. Today's date is the live pull, as before.
+**Rejected** — The live pull alone, as MlbApi has it, which shows today's numbers whatever date is meant. A second way of asking by date, kept for the table only.
+**Why** — The developer asked for it on 2026-12-25: they talk about a team as of a date, and one lookup answers both the card and the table. The cost: wRC+, wOBA and WAR exist only for days the capture ran, so the table has them from the day task `22` is running, which the developer aims to have by opening day.
+
+Source: [tasks/21-stats-page-the-team-table.md](../tasks/21-stats-page-the-team-table.md)

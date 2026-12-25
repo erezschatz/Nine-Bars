@@ -786,7 +786,7 @@ Only finished games (§4.1) count as results. Unfinished games are listed as unf
 
 **Notes** (task `28`): the scorer marks a play as one to talk about or to come back to, and writes a few words on it, as they do today in the margin of the paper card. The notes are listed and counted across games. A note is the scorer's words and not something that happened on the field, so it is no entry of the log and no fold reads it. It is kept beside the log, tied to its play. Which table holds it, how it stays with its play after a correction, and how a play is marked on the phone during a game, where writing is slow, are decided in task `28`.
 
-**Live official stats** (pulled on request, nothing kept), shown on the stats pages (§10):
+**Live official stats** (pulled on request, nothing kept), shown on the stats pages (§10). For a past date the team table is answered as pre-game stats are (§9), for every player of the team:
 
 - **the team table**: every player on a team with his stat columns, hitters and pitchers, two teams side by side, as MlbApi shows it today (`docs/MLBAPI.md`). Columns can be added and removed, calculated columns (dERA, RP/G, wEO+) are kept, and pitchers show games and innings, not only an innings-per-game average
 - a player's full line, for "X out of his Y"
