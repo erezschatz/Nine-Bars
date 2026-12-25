@@ -27,7 +27,11 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [24-the-phone-and-the-server-meet](../tasks/24-the-phone-and-the-server-meet.md) — The phone and the server meet
 - [25-stats-pages-leaders-players-and-series](../tasks/25-stats-pages-leaders-players-and-series.md) — Stats pages: leaders, players and series
 - [26-stats-pages-the-diary](../tasks/26-stats-pages-the-diary.md) — Stats pages: the diary
+- [27-stats-pages-the-games-scored](../tasks/27-stats-pages-the-games-scored.md) — Stats pages: the games scored
+- [28-notes-on-a-play](../tasks/28-notes-on-a-play.md) — Notes on a play
+- [29-stats-pages-the-design-run](../tasks/29-stats-pages-the-design-run.md) — Stats pages: the design run
 - [add-an-mit-licence](../tasks/add-an-mit-licence.md) — Add an MIT licence · done
+- [games-scored-and-notes-are-in-the-plan](../tasks/games-scored-and-notes-are-in-the-plan.md) — The games scored and the notes are in the plan · recorded, 1 box open
 - [pnpm-and-the-agent-runs-the-tests](../tasks/pnpm-and-the-agent-runs-the-tests.md) — pnpm, and the agent runs the engine's tests · done
 - [the-server-track-is-back-in-the-plan](../tasks/the-server-track-is-back-in-the-plan.md) — The server track is back in the plan · recorded, 1 box open
 

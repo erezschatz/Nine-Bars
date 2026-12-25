@@ -1065,3 +1065,27 @@ Source: [tasks/09-phone-the-store.md](../tasks/09-phone-the-store.md)
 **Why** — A game cannot be a row without its date and its teams, and games are scored a day or two late, so a date from the clock would often be wrong and look right. Whoever went to a later game did so on purpose, and the older one is in the list. How the screen looks is looked at with the rest in task `10a`.
 
 Source: [tasks/09-phone-the-store.md](../tasks/09-phone-the-store.md)
+
+## D128 · 2026-12-25 · A stats page shows its numbers plainly, and its look is settled in a design run
+
+**Decision** — Tasks `21`, `25`, `26`, `27` and `28` build pages that show what they are to show, readable and no more. None waits for a layout or has one picked before it is built. The look is settled in a design run of its own (task `29`), once the pages hold real numbers, with what the developer brings from a design tool.
+**Rejected** — Waiting for the layouts of earlier talks, as task `21` did. A layout picked from proposals in each page's own task.
+**Why** — The developer decided it: the stats are fetched and kept first, and how they are presented is worked on afterwards. The earlier talks held no layout the developer wants found.
+
+Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-and-notes-are-in-the-plan.md)
+
+## D129 · 2026-12-25 · The games scored get a desktop page, and a play can carry a note
+
+**Decision** — Two steps after the phone and the server meet: the games scored, listed and opened on the desktop (task `27`), and notes on a play (task `28`). Task `27` needs task `24` and may be built before `25` and `26`; task `28` needs `27`.
+**Rejected** — Leaving the games to the diary, which sums them and shows none. Notes written on the phone during the game as the only way.
+**Why** — The developer asked for both. Looking at their own games is a third of what the desktop is for, and the plays they mean to talk about are lost in the margin of a card today.
+
+Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-and-notes-are-in-the-plan.md)
+
+## D130 · 2026-12-25 · A note is not an entry of the log
+
+**Decision** — A note is kept beside the log, tied to the play it is on. It is no kind of entry and no field of one, and no fold reads it: a game folds the same with its notes and without them.
+**Rejected** — A note as a field of the play's entry. A note as an entry kind of its own.
+**Why** — The agent's, from the law of the spec (§1): the log holds what happened on the field, and a note is what the scorer thinks of it. The developer has not ruled on it. Which table holds a note, how it finds its play after a correction, and how a play is marked on the phone stay task `28`'s.
+
+Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-and-notes-are-in-the-plan.md)

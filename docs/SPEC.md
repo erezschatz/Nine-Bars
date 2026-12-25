@@ -23,7 +23,7 @@ One scorer, one phone, one server. No collaboration, no accounts, no live feed f
 - **The engine and the phone scorer**: sections 1–7 of this file, except sync (§7.2) and Retrosheet (§7.3). Within them, phase 1 leaves out: a change in the middle of a plate appearance; the fielding-credit pad; the wild pitch / passed ball refinement; earned runs; the box, line, play-by-play and traditional-card views; the e-ink board variant.
 - **The server and the stats**: the server, the team table on a desktop page, the daily capture and pre-game stats (§8–§10). It needs nothing from the phone, and is useful with no scored game.
 
-**Once both are there:** sync (§7.2) and pre-game stats on the card; the leaders, player and series pages; the diary (§8). Phase 1 stores what they need: the keys of §7 and the lineup, substitutions and pitching changes in the log.
+**Once both are there:** sync (§7.2) and pre-game stats on the card; the leaders, player and series pages; the diary, the games scored and the notes on their plays (§8); and a design run over the desktop pages, which until then show their numbers plainly. Phase 1 stores what they need: the keys of §7 and the lineup, substitutions and pitching changes in the log.
 
 Phase 1 is over when both tracks are: the final run (`tasks/11-final-run.md`) closes the phone's, and task `23` is the last of the server's.
 
@@ -39,7 +39,7 @@ Five parts; §10 has the table. The first two are the phone track, the other thr
 | Phone | `phone/` | The scorer: surface, draft, local store. |
 | Server | `server/` | The store of all games, diary folds, official pulls. Standalone Node; mounted in Atrium later, once Atrium's API for hosted apps is settled. |
 | Stat functions | `stats/` | dERA, RP/G, wEO+ and the column logic, moved in from MlbApi. |
-| Stats pages | `server/` | Web pages served by the server: the team table, leaders, series. |
+| Stats pages | `server/` | Web pages served by the server: the team table, leaders, series, the diary, the games scored and their notes. |
 
 ## Stack
 
@@ -81,6 +81,7 @@ Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat th
 | **Seal** | Saving the draft to the log. Happens when "next batter" ("end inning", "end game") is tapped, the batter on deck is called up, or a pitch follows the end of the play (§3.2). |
 | **On deck** | The batter who comes to the plate next. His chip waits in the circle at the lower left of the board (§6.4). |
 | **Diary** | The games the scorer has scored, and anything computed from them. |
+| **Note** | The scorer's own words on one play of a game they scored: a play to talk about, or to come back to. Not part of the log, and read by no fold (§8). |
 | **Pre-game stats** | A player's official numbers as they stood before the game being scored. Fetched from MLB, shown when hovering the player on the card. |
 | **Daily capture** | The server saving, once a day, the stats MLB cannot give for a past date (wRC+, wOBA, WAR). |
 | **Atrium** | The developer's own platform that hosts his server apps. Named here only as where the server part will later be mounted. |
@@ -781,6 +782,10 @@ Export and import only. The log must convert to Retrosheet notation without loss
 
 Only finished games (§4.1) count as results. Unfinished games are listed as unfinished.
 
+**The games scored** (a desktop page, task `27`): every game on the server, listed, and each one opened to be read as it was scored.
+
+**Notes** (task `28`): the scorer marks a play as one to talk about or to come back to, and writes a few words on it, as they do today in the margin of the paper card. The notes are listed and counted across games. A note is the scorer's words and not something that happened on the field, so it is no entry of the log and no fold reads it. It is kept beside the log, tied to its play. Which table holds it, how it stays with its play after a correction, and how a play is marked on the phone during a game, where writing is slow, are decided in task `28`.
+
 **Live official stats** (pulled on request, nothing kept), shown on the stats pages (§10):
 
 - **the team table**: every player on a team with his stat columns, hitters and pitchers, two teams side by side, as MlbApi shows it today (`docs/MLBAPI.md`). Columns can be added and removed, calculated columns (dERA, RP/G, wEO+) are kept, and pitchers show games and innings, not only an innings-per-game average
@@ -863,7 +868,7 @@ The tables hold raw API payloads. dERA, RP/G and wEO+ are functions over them, a
 | **Phone** | The scorer: surface, draft, local store, sync | Also keeps a copy of pre-game stats for the games on it. |
 | **Server** | The store of all games; diary folds; pre-game stats; the daily capture; live official pulls | Standalone Node. Mounted in Atrium later. |
 | **Stat functions** | dERA, RP/G, wEO+ and the column logic from MlbApi | Pure functions, moved in from MlbApi. Its per-player fetching from the browser does not move. |
-| **Stats pages** | Web pages served by the server: the team table, leaders, series, and later the diary | This is the part that replaces MlbApi's screen. Opened in a browser, not in the scorer. |
+| **Stats pages** | Web pages served by the server: the team table, leaders, series, and later the diary, the games scored and their notes | The team table, leaders and series replace MlbApi's screen. Opened in a browser, not in the scorer. |
 
 The folders are in *Architecture*, at the top of this file.
 
