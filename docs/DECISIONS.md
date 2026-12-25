@@ -1097,3 +1097,12 @@ Source: [tasks/games-scored-and-notes-are-in-the-plan.md](../tasks/games-scored-
 **Why** — The developer asked for it on 2026-12-25: they talk about a team as of a date, and one lookup answers both the card and the table. The cost: wRC+, wOBA and WAR exist only for days the capture ran, so the table has them from the day task `22` is running, which the developer aims to have by opening day.
 
 Source: [tasks/21-stats-page-the-team-table.md](../tasks/21-stats-page-the-team-table.md)
+
+## D132 · 2026-12-25 · The server is a chamber of Atrium from its first step
+
+**Decision** — `server/` is a package named `nine-bars` that Atrium imports and runs. Atrium has the web server, the login, the settings, the data folder, and the start and stop. One file speaks to Atrium; the rest is plain Node, and its tests run without Atrium. The server has no way to run by itself. The developer decided this.
+**Rejected** — A standalone Node program mounted in Atrium later, as decided at the kickoff. A server that runs both ways, which is a second way of starting, logging in and finding its data to keep working.
+**Why** — The kickoff's reason is gone: Atrium runs on Node now, its API for chambers is built, and one app of the developer's already runs as one. Written this way at the start, nothing is moved later. Atrium is still in its first phase, so what may change in it is kept to one file. What it does not have yet is not needed here: a login for the phone and a way for the phone to reach it (task `24`), and a machine that is always on (task `22`).
+Supersedes: D8
+
+Source: [tasks/20-server-the-skeleton.md](../tasks/20-server-the-skeleton.md)

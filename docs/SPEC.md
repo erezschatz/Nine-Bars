@@ -37,7 +37,7 @@ Five parts; §10 has the table. The first two are the phone track, the other thr
 |---|---|---|
 | Engine | `engine/` | The entry types, the fold, validation. Pure TypeScript, no dependencies. |
 | Phone | `phone/` | The scorer: surface, draft, local store. |
-| Server | `server/` | The store of all games, diary folds, official pulls. Standalone Node; mounted in Atrium later, once Atrium's API for hosted apps is settled. |
+| Server | `server/` | The store of all games, diary folds, official pulls. A chamber of Atrium. |
 | Stat functions | `stats/` | dERA, RP/G, wEO+ and the column logic, moved in from MlbApi. |
 | Stats pages | `server/` | Web pages served by the server: the team table, leaders, series, the diary, the games scored and their notes. |
 
@@ -84,7 +84,8 @@ Rare cases stay fenced inside each section ("5% fenced") so they cannot bloat th
 | **Note** | The scorer's own words on one play of a game they scored: a play to talk about, or to come back to. Not part of the log, and read by no fold (§8). |
 | **Pre-game stats** | A player's official numbers as they stood before the game being scored. Fetched from MLB, shown when hovering the player on the card. |
 | **Daily capture** | The server saving, once a day, the stats MLB cannot give for a past date (wRC+, wOBA, WAR). |
-| **Atrium** | The developer's own platform that hosts his server apps. Named here only as where the server part will later be mounted. |
+| **Atrium** | The developer's own runtime for their server apps, on Node (`~/dev/Atrium`). It has the web server, the login, the settings and the data folders; the server part runs in it. |
+| **Chamber** | An app that runs in Atrium: a package whose module Atrium imports, starts, hands requests to and stops. |
 | **Cold reader** | A reader that did not write a change and reads its diff against the task record before it is committed (`docs/reviewer.md`). |
 | **Live official stats** | Official numbers as they are right now, pulled from MLB when asked for. |
 
@@ -866,7 +867,7 @@ The tables hold raw API payloads. dERA, RP/G and wEO+ are functions over them, a
 |---|---|---|
 | **Engine** | The entry types, the fold, validation | Pure TypeScript. Used by both the phone and the server. |
 | **Phone** | The scorer: surface, draft, local store, sync | Also keeps a copy of pre-game stats for the games on it. |
-| **Server** | The store of all games; diary folds; pre-game stats; the daily capture; live official pulls | Standalone Node. Mounted in Atrium later. |
+| **Server** | The store of all games; diary folds; pre-game stats; the daily capture; live official pulls | A chamber of Atrium. One file speaks to Atrium; the rest is plain Node and is tested without it. |
 | **Stat functions** | dERA, RP/G, wEO+ and the column logic from MlbApi | Pure functions, moved in from MlbApi. Its per-player fetching from the browser does not move. |
 | **Stats pages** | Web pages served by the server: the team table, leaders, series, and later the diary, the games scored and their notes | The team table, leaders and series replace MlbApi's screen. Opened in a browser, not in the scorer. |
 
@@ -882,7 +883,9 @@ These belong to the server and the stats. Each is checked when its part is built
 - Whether the league totals behind the RPPA constant can be asked for by date range, or need their own daily capture.
 - The schedule call for season series and current series.
 - OPS+ does not appear in the API output seen so far. Dropped unless it turns up.
-- How the server is mounted in Atrium, once Atrium's API exists.
+- How the phone logs in to the server. Atrium's login is a page and a browser's cookie (task `24`).
+- How the phone reaches the server. Unless it is told otherwise, Atrium answers only the machine it runs on (task `24`).
+- Which machine is on every day for the daily capture. Atrium runs on the developer's Mac; putting it on a server is its second phase (task `22`).
 
 ---
 
