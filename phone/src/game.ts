@@ -5,9 +5,10 @@
 import { addGesture, readDraft, type DraftChip, type DraftRead, type Gesture } from '../../engine/src/draft.ts';
 import type { GameEvent, PlayerId, Runner } from '../../engine/src/entries.ts';
 import { emptyGame, foldLog, sealIssues } from '../../engine/src/fold.ts';
+import { newId } from './ids.ts';
 
 // The play being entered, and the log it is entered on.
-interface Play {
+export interface Play {
   log: GameEvent[];
   draft: Gesture[];
   last: Play | null; // the play sealed before it, as it was entered
@@ -36,8 +37,8 @@ export interface BoardView extends Omit<DraftRead, 'chips' | 'onDeck'> {
   over: boolean; // the game's last play is sealed
 }
 
-// Good for one log in memory. The store needs ids no other game has (task 09).
-const idAt = (seq: number) => `e${seq}`;
+// Stands in for an entry's id until the play is sealed, when it is given its own.
+export const idAt = (seq: number) => `e${seq}`;
 
 export function viewOf(game: Game): BoardView {
   const read = readDraft(game.log, game.draft, idAt);
@@ -84,8 +85,15 @@ export function pitchRefusal(game: Game): string | null {
 // In a reopened play it takes back the play's own taps, however they got there, and stops
 // at the first; `reopen` closes it.
 export function undo(game: Game): Game {
-  if (game.reopened === null) return game.before ?? game;
+  if (game.reopened === null) return game.before ?? stepBack(game);
   return game.draft.length === 0 ? game : { ...game, draft: game.draft.slice(0, -1), cancelUndone: false, lost: 0 };
+}
+
+// The game as it stood before, from the taps themselves: for one opened from the store,
+// which keeps the taps and not the game before each.
+function stepBack(game: Game): Game {
+  if (game.draft.length > 0) return { ...game, draft: game.draft.slice(0, -1), lost: 0 };
+  return game.last === null ? game : { ...game, ...game.last, lost: 0 };
 }
 
 // Opens the play sealed last again (§3.3). What was tapped since waits, and is made again
@@ -113,8 +121,11 @@ export function seal(game: Game): { game: Game; refusal: string | null } {
   if (entries.length === 0) return { game, refusal: null };
   const refusal = standing(game);
   if (refusal !== null) return { game, refusal };
-  const log = [...game.log, ...entries];
   const waiting = game.reopened;
+  // A play sealed anew replaces its entries, which keep their ids; one it has more is new.
+  const replaced = waiting?.last ? readDraft(waiting.last.log, waiting.last.draft, idAt).entries.length : 0;
+  const ids = waiting?.log.slice(game.log.length, game.log.length + replaced).map(entry => entry.id) ?? [];
+  const log = [...game.log, ...entries.map((entry, i) => ({ ...entry, id: ids[i] ?? newId() }))];
   const draft = waiting === null ? [] : madeAgain(waiting, log);
   const last = { log: game.log, draft: game.draft, last: game.last };
   const lost = (waiting?.draft.length ?? 0) - draft.length;

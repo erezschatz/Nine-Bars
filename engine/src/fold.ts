@@ -162,9 +162,9 @@ export function applyEvent(state: GameState, event: GameEvent): EntryResult {
       return applied(applyPitchingChange(state, event));
     default: {
       // Every kind is named above, so this is a type error the day a kind is added
-      // without a case. At run time it is a stored entry of no known kind.
+      // without a case. A stored entry of no known kind was refused above, by its shape.
       const unknown: never = event;
-      return refused(`an entry of unknown kind ${JSON.stringify((unknown as { kind?: unknown }).kind)}`);
+      return unknown;
     }
   }
 }

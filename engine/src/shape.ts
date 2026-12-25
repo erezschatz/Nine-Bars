@@ -5,6 +5,7 @@
 // read; the fielding credit, which nothing reads yet, is not.
 
 import { PITCH_OUTCOMES } from './count.ts';
+import type { Gesture } from './draft.ts';
 import { ADVANCE_CAUSES, ADVANCE_FLAGS, ORIGINS, POSITIONS, RUNNERS, SIDES, type GameEvent } from './entries.ts';
 
 const BASES: readonly unknown[] = [0, 1, 2, 3, 4];
@@ -27,8 +28,28 @@ export function isWholeFrom(value: unknown, least: number): value is number {
   return Number.isInteger(value) && (value as number) >= least;
 }
 
-// What is wrong with the entry's shape, in a sentence, or null if nothing is. An entry of
-// no known kind is the fold's to report, not this file's.
+// Whether a stored tap is one the draft can be made of (§3.4).
+export function isGesture(tap: unknown): tap is Gesture {
+  if (!isObject(tap)) return false;
+  const kind = tap.kind as Gesture['kind'];
+  switch (kind) {
+    case 'pitch':
+      return oneOf(PITCH_OUTCOMES, tap.outcome);
+    case 'move':
+      return oneOf(RUNNERS, tap.chip) && tap.to !== 0 && oneOf(BASES, tap.to);
+    case 'out':
+      return oneOf(RUNNERS, tap.chip);
+    default: {
+      // As below: a new kind is a type error here until it is checked.
+      const unknown: never = kind;
+      void unknown;
+      return false;
+    }
+  }
+}
+
+// What is wrong with the entry's shape, in a sentence, or null if nothing is. The
+// phone's store asks it too, before it opens a game.
 export function shapeProblem(entry: unknown): string | null {
   if (!isObject(entry)) return 'the entry is not an object';
   if (typeof entry.id !== 'string') return 'the entry has no id';
@@ -62,8 +83,7 @@ export function shapeProblem(entry: unknown): string | null {
       // Every kind of GameEvent is named above, so a new kind is a type error here until
       // its shape is checked. At run time this is a stored entry of no known kind.
       const unknown: never = kind;
-      void unknown;
-      return null;
+      return `an entry of unknown kind ${shown(unknown)}`;
     }
   }
 }

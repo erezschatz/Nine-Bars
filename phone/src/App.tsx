@@ -1,167 +1,67 @@
-// The scorer's one screen (docs/SPEC.md §6): the strip, the board, the seal and undo, and
-// the pitch keypad.
+// Which screen is up: the game being scored, or the games kept on the phone.
 
-import { useMemo, useRef, useState } from 'react';
-import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { useKeepAwake } from 'expo-keep-awake';
-import * as Haptics from 'expo-haptics';
-import type { Gesture } from '../../engine/src/draft.ts';
-import type { Runner } from '../../engine/src/entries.ts';
-import { Board } from './Board.tsx';
-import { gesture, homeCallsUp, newGame, pitchRefusal, reopen, seal, undo, viewOf, type BoardView, type Game } from './game.ts';
-import { Key, Keypad } from './Keypad.tsx';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { viewOf, type Game } from './game.ts';
+import { openStore } from './database.ts';
+import { Games } from './Games.tsx';
+import { Keeper } from './keeper.ts';
+import { Key } from './Keypad.tsx';
 import { inBothLooks } from './look.ts';
-import { CASCADE_MS, feltFor } from './motion.ts';
-import { practiceLineup } from './practice-game.ts';
+import { Scorer } from './Scorer.tsx';
+import type { Store } from './store.ts';
 import { useLook } from './useLook.ts';
 
-const BASES = { 1: 'first', 2: 'second', 3: 'third' };
-const PROMPTS = { 'next-batter': 'next batter', 'end-inning': 'end inning', 'end-game': 'end game' };
+interface Opened {
+  game: Game;
+  keeper: Keeper;
+}
+
+const openedFrom = (store: Store, id: string): Opened => ({ game: store.open(id), keeper: new Keeper(game => store.save(id, game)) });
+
+// The game touched last is gone on with at once, as it stood, unless it is over (docs/SPEC.md
+// §6.8). An older one is in the list.
+function atLaunch(store: Store): Opened | null {
+  const [last] = store.games();
+  if (last === undefined) return null;
+  try {
+    const opened = openedFrom(store, last.id);
+    return viewOf(opened.game).over ? null : opened;
+  } catch {
+    return null; // the list says why, when the game is tapped there
+  }
+}
+
+type Launched = { store: Store; opened: Opened | null } | { why: string };
+
+function launch(): Launched {
+  try {
+    const store = openStore();
+    return { store, opened: atLaunch(store) };
+  } catch (error) {
+    return { why: String(error) };
+  }
+}
 
 export function App() {
-  useKeepAwake();
-  const look = useLook();
-  const styles = sheets[look];
-  // The game and the chip chosen are held in refs beside the state, so two taps before a
-  // redraw both count.
-  const current = useRef(newGame(practiceLineup));
-  const [game, setGame] = useState(current.current);
-  const chosen = useRef<Runner | null>(null);
-  const [selected, setSelected] = useState(chosen.current);
-  const [said, setSaid] = useState<string | null>(null);
-  // The last tap called for the batter on deck, whether or not he could come.
-  const calledUp = useRef(false);
-  const view = useMemo(() => viewOf(game), [game]);
+  const [launched, setLaunched] = useState(launch);
+  if ('why' in launched) return <NoStore why={launched.why} onAgain={() => setLaunched(launch())} />;
+  const { store, opened } = launched;
+  if (opened === null) return <Games store={store} onOpen={id => setLaunched({ store, opened: openedFrom(store, id) })} />;
+  return <Scorer opened={opened.game} keeper={opened.keeper} onLeave={() => setLaunched({ store, opened: null })} />;
+}
 
-  function select(chip: Runner | null) {
-    chosen.current = chip;
-    setSelected(chip);
-  }
-
-  function pick(chip: Runner) {
-    // What was said gives way to the offer to put him back.
-    const offered = viewOf(current.current).chips.some(each => each.chip === chip && each.from !== null);
-    if (offered) setSaid(null);
-    select(chosen.current === chip && !(offered && said !== null) ? null : chip);
-  }
-
-  function show(next: Game) {
-    current.current = next;
-    setGame(next);
-    calledUp.current = false;
-    select(null);
-    setSaid(null);
-  }
-
-  // Whether anything came of it.
-  function make(made: Gesture): boolean {
-    const before = current.current;
-    const next = gesture(before, made);
-    if (next === before) {
-      // The chip chosen stays chosen: the next tap is still meant for it.
-      if (made.kind === 'pitch') setSaid(pitchRefusal(before));
-      return false;
-    }
-    feel(feltFor(viewOf(before).chips, viewOf(next).chips));
-    show(next);
-    return true;
-  }
-
-  function sendTo(target: 1 | 2 | 3 | 4 | 'OUT', chip: Runner): boolean {
-    return make(target === 'OUT' ? { kind: 'out', chip } : { kind: 'move', chip, to: target });
-  }
-
-  // With no chip selected a tap is the batter's (§6.6), but for two taps on home: one
-  // that calls for what comes next, and one after such a call, which means only that again.
-  function tapTarget(target: 1 | 2 | 3 | 4 | 'OUT') {
-    if (chosen.current !== null || target !== 4) return void sendTo(target, chosen.current ?? 0);
-    const now = viewOf(current.current);
-    if (homeCallsUp(now)) return void callUp();
-    if (!calledUp.current) return void sendTo(4, 0);
-    calledUp.current = false;
-    setSaid(`${now.chips.find(chip => chip.at === 0)?.label} is at bat; tap home again for a home run`);
-  }
-
-  // Whether the play was sealed.
-  function next(): boolean {
-    const before = current.current;
-    const sealed = seal(before);
-    if (sealed.game !== before) show(sealed.game);
-    else setSaid(sealed.refusal);
-    return sealed.game !== before;
-  }
-
-  function reopenLast() {
-    const before = current.current;
-    const next = reopen(before);
-    if (next !== before) show(next);
-    else setSaid('no play has been sealed yet');
-  }
-
-  function callUp(): boolean {
-    const came = next();
-    calledUp.current = true;
-    return came;
-  }
-
-  const batter = view.chips.find(chip => chip.chip === 0);
-  const note = said ?? noteOf(game, view, batter?.label);
-  const { balls, strikes } = view.count;
-  // A runner the machine moved, once tapped, can be put back (§6.3).
-  const moved = view.chips.find(chip => chip.auto && chip.chip === selected);
+function NoStore({ why, onAgain }: { why: string; onAgain: () => void }) {
+  const styles = sheets[useLook()];
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle={look === 'dark' ? 'light-content' : 'dark-content'} />
-      <View style={styles.strip}>
-        <Text style={styles.stripText}>{view.half.side === 'top' ? 'Top' : 'Bottom'} {view.half.inning}</Text>
-        <Text style={styles.stripText}>{view.outs} out</Text>
-        <Text style={styles.stripText}>{balls}-{strikes}</Text>
-      </View>
-      <Board
-        chips={view.chips}
-        selected={selected}
-        onSelect={pick}
-        onTarget={tapTarget}
-        onDrop={sendTo}
-        onCallUp={callUp}
-      />
-      {moved?.from && said === null ? (
-        <Pressable accessibilityRole="button" hitSlop={6} style={styles.offer} onPress={() => sendTo(moved.from!, moved.chip!)}>
-          <Text style={styles.offerText}>put {moved.label} back on {BASES[moved.from]}</Text>
-        </Pressable>
-      ) : <Text style={styles.note} numberOfLines={2}>{note}</Text>}
-      <View style={styles.actions}>
-        <Key label={view.over ? 'game over' : PROMPTS[view.prompt]} onPress={next} wide strong />
-        <Key label={game.reopened === null ? 'reopen' : 'cancel'} onPress={reopenLast} />
-        <Key label="undo" onPress={() => show(undo(current.current))} />
-      </View>
-      <Keypad onPitch={outcome => make({ kind: 'pitch', outcome })} />
+      <Text style={styles.text}>The games kept on this phone could not be opened. Nothing of them was changed. ({why})</Text>
+      <Key label="try again" onPress={onAgain} strong />
     </View>
   );
 }
 
-function noteOf(game: Game, view: BoardView, batter?: string): string {
-  if (game.lost > 0) return 'what was tapped after that play no longer fits it, and has to be tapped again';
-  if (view.batterStays) return `${batter} is still at bat, and leads off next time`;
-  if (game.reopened !== null) return `${batter}'s play is open again`;
-  return '';
-}
-
-// Felt when the chips have landed.
-function feel(felt: 'run' | 'landing' | null) {
-  if (felt === null) return;
-  const tick = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  setTimeout(tick, CASCADE_MS);
-  if (felt === 'run') setTimeout(tick, CASCADE_MS + 120);
-}
-
 const sheets = inBothLooks(colors => StyleSheet.create({
-  // The app draws under the system's bars. 48 is the taller of Android's two bottom bars.
-  screen: { flex: 1, backgroundColor: colors.strip, paddingTop: StatusBar.currentHeight ?? 24, paddingBottom: 48 },
-  strip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 10 },
-  stripText: { fontSize: 24, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  note: { height: 44, paddingHorizontal: 16, paddingTop: 4, fontSize: 15, color: colors.accent, textAlign: 'center' },
-  offer: { height: 36, marginVertical: 4, marginHorizontal: 8, borderRadius: 10, borderWidth: 2, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  offerText: { fontSize: 17, fontWeight: '600', color: colors.accent },
-  actions: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, marginBottom: 8 },
+  screen: { flex: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 16, backgroundColor: colors.strip },
+  text: { fontSize: 18, color: colors.text },
 }));

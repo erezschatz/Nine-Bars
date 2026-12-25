@@ -13,7 +13,7 @@ function nine(side: 'Away' | 'Home'): LineupSlot[] {
 }
 
 export const practiceLineup: GameEvent = {
-  kind: 'LINEUP', id: 'e1', seq: 1,
+  kind: 'LINEUP', id: 'practice', seq: 1,
   away: { batting: nine('Away'), pitcher: 'Away 1' },
   home: { batting: nine('Home'), pitcher: 'Home 1' },
 };

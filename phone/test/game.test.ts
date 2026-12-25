@@ -90,7 +90,8 @@ test('a pitch after the play is over seals it and goes to the next batter', () =
   const walked = tap(start(), ball, ball, ball, ball);
   const next = gesture(walked, swing);
   assert.deepEqual([board(next), viewOf(next).count], [{ 12: 1, 27: 0 }, { balls: 0, strikes: 1 }]);
-  assert.deepEqual(next.log, play(start(), ball, ball, ball, ball).log, 'the same play as "next batter" seals');
+  const bare = (game: Game) => game.log.map(entry => ({ ...entry, id: '' }));
+  assert.deepEqual(bare(next), bare(play(start(), ball, ball, ball, ball)), 'the same play as "next batter" seals');
   // Runners may still be moved until then.
   const thrown = tap(play(walked), move(0, 1), out(1), ball);
   assert.deepEqual([board(thrown), viewOf(thrown).outs, viewOf(thrown).count.balls], [{ 27: 1, 45: 0 }, 1, 1]);

@@ -31,6 +31,7 @@ test('a stored entry of unknown kind or missing fields gives an issue, and the f
   ] as unknown as GameEvent[];
   const { state, issues } = foldLog([...logOf(lineup()), ...broken, { ...strikeout(), id: 'z', seq: 6 }], emptyGame());
   assert.deepEqual(issues.map(issue => issue.eventId), ['k', 'a', 'p', 'o']);
+  assert.equal(issues[0].message, 'an entry of unknown kind "NOTE"');
   assert.equal(state.outs, 1);
   assert.deepEqual(state.count, { balls: 0, strikes: 0 });
 });

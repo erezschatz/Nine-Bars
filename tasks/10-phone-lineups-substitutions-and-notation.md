@@ -6,6 +6,8 @@ Opened at the kickoff, 2026-12-19, by the developer. The summoned panels of `doc
 
 Left here by the review of task `08`: "reopen" (`phone/src/game.ts`) opens the last play on the log as it stood before it, and carries over only the taps made since. A substitution or a pitching change logged after that play would be dropped without a word when it is sealed again. It has to come back after the play, or be counted in what the scorer is told was left out.
 
+Left here by task `09`: until this panel is built a game starts with the made-up lineup of `phone/src/practice-game.ts`, whose players are in the log by made-up ids and not in the `players` table. The store already looks a player up and adds one (`alike`, `add` in `phone/src/store.ts`), and `phone/src/new-game.ts` shows the asking, for teams; the panel is where the scorer is asked about players. An entry logged between plays also has to be reckoned with in `phone/src/saved.ts`, which keeps for each play the length of the log before it.
+
 **Promise** — The scorer sets who is playing before the game, swaps a player or a pitcher when it happens, and sees each progression marked by shirt number or by position, as they prefer.
 
 **Acceptance**

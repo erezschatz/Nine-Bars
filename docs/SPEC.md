@@ -55,6 +55,7 @@ Five parts; §10 has the table. The first two are the phone track, the other thr
 | `react` (phone) | — | What React Native components are written in. |
 | `expo-haptics` (phone) | React Native's own `Vibration`, which gives a length and not a light tick | The ticks of §6.2. |
 | `expo-keep-awake` (phone) | — | Keeps the screen on while a game is scored (§6.2). |
+| `expo-sqlite` (phone) | a hand-written Android module | SQLite on the phone, with calls that are done when they return, so a tap is kept before the next one is taken (§7). |
 | `@types/react` (development only) | — | React's type definitions, for the checker. |
 | SQLite on the phone | a hand-kept file format | The same schema later runs on the server (§7). |
 
@@ -315,7 +316,7 @@ The fold does not need this, but play-by-play cannot reconstruct it afterwards, 
 
 Live entry is a **draft**: a fully reversible scratch space holding the current batter's pitches, any baserunning during his plate appearance, the action that ends it, and the advances that follow. At the seal it becomes one or more log entries.
 
-The board shows **the draft folded over the last sealed state**. Undo takes back one tap, whatever the tap did: a gesture, a seal, or a pitch that sealed the play before it. It goes back past seals, to the start of the game, since the phone keeps the game as it stood before each tap, in memory.
+The board shows **the draft folded over the last sealed state**. Undo takes back one tap, whatever the tap did: a gesture, a seal, or a pitch that sealed the play before it. It goes back past seals, to the start of the game, since the phone keeps the game as it stood before each tap, in memory. In a game opened again from the store it goes on back through the taps kept there (§7), one by one, each play as it was last sealed.
 
 Lineups, substitutions and pitching changes do not go through the draft. They are entered in their own panel and saved as entries at once.
 
@@ -338,8 +339,8 @@ A real baseball moment, not a UI invention:
 
 - **Reopen the play just sealed** is one tap: pull the last entry or entries back into the draft, fix, seal again.
   - What has been tapped since waits. When the play is sealed again it replaces the one it was, and those taps are made again on the board it leaves, in order, as long as each is still about the same player and can be taken: a count of 2-1 on the next batter survives the correction of the play before. Any that no longer fit are left out, with every tap after them, and the line above the buttons says so. A pitch that seals the play is then not taken either: it came after them, and has to be tapped again in its turn.
-  - Undo in a reopened play takes back its taps one by one and stops at the first, also when that was the pitch that sealed the play before. A second tap on the button, which then reads "cancel", closes the play as it was, with what was tapped since. Undo right after that opens it again with what was corrected in it; closed a second time without another tap, it stays closed, and undo goes on back through the game.
-  - It opens the last play only. The phone opens it from the taps it was made of, which it holds in memory.
+  - Undo in a reopened play takes back its taps one by one and stops at the first, also when that was the pitch that sealed the play before. A second tap on the button, which then reads "cancel", closes the play as it was, with what was tapped since. Undo right after that opens it again with what was corrected in it; closed a second time without another tap, it stays closed, and undo goes on back through the game. This holds while the app runs: after a restart undo goes back through the taps kept (§7), and those are not a cancelled correction nor taps that were left out.
+  - It opens the last play only. The phone opens it from the taps it was made of, which are kept with the draft (§7).
 - **Amend any past entry**: edit it in place, fold the whole log again, reconcile (§5.2).
 
 Both are the same operation at different distances. Because entries carry no derived context (§2.1), folding again recomputes innings, slots, pitchers, outs, score and occupancy for everything after, with no manual bookkeeping.
@@ -609,7 +610,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 
 ```
 ┌─────────────────────────┐
-│  inning · outs · count  │  status strip — glanceable, never interactive
+│ inning·outs·count games │  status strip — glanceable; only "games" is tapped (§6.8)
 ├─────────────────────────┤
 │                         │
 │        DIAMOND          │  ~55% — chips, always the same board
@@ -679,6 +680,10 @@ Off the common path, opened when needed:
 
 **Fielding credit is a separate dimension.** A runner's net result ("out between 2nd and 3rd") and the fielding credit ("2-4-5-6-5t") are independent; one gesture must not carry both. Chip movement gives the result; a position pad (1–9 plus tag/force/error modifiers) gives the credit and fills `Advance.credit`.
 
+### 6.8 The games
+
+The screen before a game, and the one "games" at the top of the board and the phone's own "back" lead to: the games kept on the phone, the one touched last first, and a new game's date and teams. The date is the scorer's to enter; "today" and "yesterday" fill it in when tapped, and nothing else does. A team is looked up by its name, and a name close to one already kept is asked about (§7.1), but not whether it is the team on the other side. The app opens on the board of the game touched last, and on this screen when that game is over or cannot be read.
+
 ---
 
 ## 7. Storage, ids and sync
@@ -731,6 +736,9 @@ CREATE TABLE drafts (
 - Own ids are primary; MLB ids are optional. A local-league game has all three MLB ids NULL and simply has no official stats.
 - **Entries can be changed.** An amendment updates the row and stamps `amended_at`.
 - **The draft is saved on every change**, so a crash mid-at-bat costs nothing. On launch, any draft for an unfinished game is restored.
+- **What a draft row holds** is taps, since the log does not say them: those of the draft; those each sealed play was made of, for "reopen" and undo; those of a play that is open again, as corrected so far; and how many were left out when one was last sealed again (§3.3). The entries of a play that is open again stay in `events` as they were until it is sealed anew. On opening, taps that do not make the entries the log holds are not used, nor a row that cannot be read: the log is what counts, and the game opens. An entry that cannot be read, or that the engine finds is no entry (§4.8), stops its own game, which the list then says, and no other. Where the store itself cannot be opened, the app says so and why, and offers to try again; the file is left as it is. The row stays when the game is over, so that its last play can still be opened.
+- **A tap is saved before the next one is taken**, the log and the draft together or neither. If it cannot be, the line above the buttons says so, "games" reads "not saved" for as long as it lasts, the next tap saves both, and the game is not left before they are saved.
+- **An entry has its id from the seal.** A play sealed again keeps the ids of the entries it replaces.
 - **Recovery is folding again**: sealed entries plus the restored draft.
 
 ### 7.1 Creating players, teams and games

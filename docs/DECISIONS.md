@@ -1041,3 +1041,27 @@ Not in scope: the e-ink board variant
 Not in scope: support for the extra-innings placed runner, and any rule variant
 
 Source: [tasks/the-server-track-is-back-in-the-plan.md](../tasks/the-server-track-is-back-in-the-plan.md)
+
+## D125 · 2026-12-24 · The taps of every sealed play are kept, not only the draft's
+
+**Decision** — The draft row holds, beside the draft, the taps each sealed play was made of, and those of a play that is open again. Taps that do not make what the log holds are not used.
+**Rejected** — The log and the draft alone, as §7 had it. The game as it stood before every tap. A list of all taps as the truth, with the log worked out from it.
+**Why** — With the log and the draft alone, "reopen" and undo would stop working whenever the app was killed, and a half-made correction would be lost. The game before every tap is many copies of the same thing. The log has to stay the truth, since entries are corrected in place and sent to the server. A full game's taps are about 17 kB. What this leaves out, and undo brings back only while the app runs: a correction closed by "cancel", and the taps left out when a play was sealed again, which the scorer was told to tap again.
+
+Source: [tasks/09-phone-the-store.md](../tasks/09-phone-the-store.md)
+
+## D126 · 2026-12-24 · expo-sqlite, called so that it is done when it returns
+
+**Decision** — The phone's SQLite is `expo-sqlite`, by its synchronous calls, with each commit written through to the disk (`synchronous = FULL`).
+**Rejected** — Its asynchronous calls. SQLite's own default for a write-ahead log, which can lose the last commits when the power goes.
+**Why** — A tap that waits to be saved is one that a crash can lose, and saves in the air can overtake one another. At the end of a full game a save took less than 0.3 ms on the Mac.
+
+Source: [tasks/09-phone-the-store.md](../tasks/09-phone-the-store.md)
+
+## D127 · 2026-12-24 · A screen for the games and a new one's details
+
+**Decision** — A plain screen with the date, the two teams and the games kept. At launch the game touched last is opened without it, unless that one is over or cannot be read. "games" on the board and the phone's "back" lead to it. "games" stands at the end of the status strip, which §6.1 had as never interactive; the inning, the outs and the count still are not.
+**Rejected** — Starting a game with no details and asking later. A date filled in from the clock. Looking at launch for an older game that is not over.
+**Why** — A game cannot be a row without its date and its teams, and games are scored a day or two late, so a date from the clock would often be wrong and look right. Whoever went to a later game did so on purpose, and the older one is in the list. How the screen looks is looked at with the rest in task `10a`.
+
+Source: [tasks/09-phone-the-store.md](../tasks/09-phone-the-store.md)
