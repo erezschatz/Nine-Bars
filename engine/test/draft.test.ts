@@ -12,8 +12,8 @@ import { auto, double, gameOf, idAt, loaded, out, pitch, read, single, to, tripl
 test('an empty draft is the sealed board with the batter at the plate', () => {
   const draft = read(gameOf(double));
   assert.deepEqual(draft.chips, [
-    { chip: 2, player: 'a1', at: 2, auto: false },
-    { chip: 0, player: 'a2', at: 0, auto: false },
+    { chip: 2, player: 'a1', at: 2, auto: false, from: null },
+    { chip: 0, player: 'a2', at: 0, auto: false, from: null },
   ]);
   assert.deepEqual([draft.outs, draft.count, draft.prompt], [0, { balls: 0, strikes: 0 }, 'next-batter']);
 });
@@ -282,4 +282,87 @@ test('a pitch waits until the runners before it are sorted out', () => {
   const caught = read(two, crowded, out(1), pitch('b'), to(0, 1), out(2));
   assert.deepEqual([caught.at, caught.outs], [{ 0: 1, 1: 'OUT', 2: 'OUT' }, 2]);
   caught.seal();
+});
+
+test('a runner the chain moved is put back when he is sent to the base he left', () => {
+  const at = (sealed: GameEvent[], ...gestures: Parameters<typeof read>[1][]) => read(sealed, ...gestures).at;
+  const full = gameOf(...loaded);
+  assert.deepEqual(at(full, to(0, 1)), { 0: 1, 1: 2, 2: 3, 3: 4 });
+  // Those ahead who went because he was coming go back with him; those behind do not.
+  assert.deepEqual(at(full, to(0, 1), to(1, 1)), { 0: 1, 1: 1, 2: 2, 3: 3 });
+  assert.deepEqual(at(full, to(0, 1), to(2, 2)), { 0: 1, 1: 2, 2: 2, 3: 3 });
+  assert.deepEqual(at(full, to(0, 1), to(3, 3)), { 0: 1, 1: 2, 2: 3, 3: 3 });
+  assert.deepEqual(at(full, pitch('bbbb'), to(3, 3)), { 0: 1, 1: 2, 2: 3, 3: 3 });
+  // One the batter forces anyway stays where he was sent.
+  assert.deepEqual(at(full, to(0, 2), to(1, 1)), { 0: 2, 1: 1, 2: 3, 3: 4 });
+  // Put back, then out: the force at home.
+  const forced = read(full, to(0, 1), to(3, 3), out(3));
+  assert.deepEqual([forced.at, forced.outs, forced.seal().last], [{ 0: 1, 1: 2, 2: 3, 3: 'OUT' }, 1, 'fielders-choice']);
+  assert.deepEqual(forced.seal().state, read(full, to(0, 1), out(3)).seal().state);
+});
+
+test('a runner put back leaves a draft that says who is in the way', () => {
+  const back = read(gameOf(single), to(0, 1), to(1, 1));
+  assert.match(sealIssues(gameOf(single), back.entries)[0].message, /the batter and the runner from first are both on first/);
+  assert.deepEqual(back.chips.map(({ auto, from }) => [auto, from]), [[false, null], [false, null]]);
+  assert.deepEqual(read(gameOf(single), to(0, 1)).chips[0], { chip: 1, player: 'a1', at: 2, auto: true, from: 1 });
+  // The batter going on takes him along again.
+  assert.deepEqual(read(gameOf(single), to(0, 1), to(1, 1), to(0, 2)).at, { 0: 2, 1: 3 });
+});
+
+test('every runner put back stays where he was put, in any order', () => {
+  const orders = [[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2], [1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] as const;
+  const full = gameOf(...loaded);
+  for (const landing of [1, 2, 3, 4] as const) {
+    for (const order of orders) {
+      let draft = [to(0, landing)];
+      const put: number[] = [];
+      for (const chip of order) {
+        // One who went only because of a runner put back before him is back already.
+        const from = readDraft(full, draft, idAt).chips.find(each => each.chip === chip)?.from;
+        if (from) draft = addGesture(full, draft, to(chip, from));
+        put.push(chip);
+        const { chips } = readDraft(full, draft, idAt);
+        for (const each of put) assert.equal(chips.find(({ chip: name }) => name === each)?.at, each, `${landing}: ${order}`);
+      }
+    }
+  }
+  const two = gameOf(double, walk());
+  assert.deepEqual(read(two, to(0, 3), to(1, 1), to(1, 2), to(2, 2)).at, { 0: 3, 1: 2, 2: 2 }, 'moved on by hand, he stays there');
+  assert.deepEqual(read(two, to(0, 2), to(1, 1), to(2, 2), to(0, 3)).at, { 0: 3, 1: 4, 2: 4 }, 'the batter going on takes them along');
+});
+
+test('a runner is never offered the base he stands on', () => {
+  // The batter to first and on to second, the runner from first out between: the runner on
+  // third did not have to go again.
+  const settled = read(gameOf(double, walk()), to(0, 1), out(1), to(0, 2));
+  assert.deepEqual(settled.chips[0], { chip: 2, player: 'a1', at: 3, auto: true, from: null });
+  const twice = read(gameOf(single), to(0, 1), to(0, 2));
+  assert.deepEqual([twice.at, twice.chips[0].from], [{ 0: 2, 1: 3 }, 2]);
+});
+
+test('putting one back touches only those the same landing sent on because of him', () => {
+  const full = gameOf(...loaded);
+  const chips = (...gestures: Parameters<typeof read>[1][]) => Object.fromEntries(read(full, ...gestures).chips.map(({ chip, at, auto }) => [chip, `${at}${auto ? ' auto' : ''}`]));
+  // Forced in by the batter's landing on first, he is home whatever happens on second.
+  assert.deepEqual(chips(to(0, 1), to(0, 2), to(1, 2)), { 0: '2', 1: '2', 2: '3 auto', 3: '4 auto' });
+  assert.deepEqual(chips(to(0, 1), to(0, 2), to(2, 3)), { 0: '2', 1: '3 auto', 2: '3', 3: '4 auto' });
+  assert.deepEqual(chips(to(0, 1), to(0, 2), to(3, 3)), { 0: '2', 1: '3 auto', 2: '4 auto', 3: '3' });
+  const thrownOut = [to(0, 1), out(2), to(0, 2), to(1, 2), out()];
+  assert.equal(read(full, thrownOut).at[3], 4);
+  // One confirmed or moved by hand still pushes the runner ahead of him.
+  assert.deepEqual(chips(to(0, 1), to(1, 2), to(3, 3)), { 0: '1', 1: '2', 2: '3 auto', 3: '3' });
+  assert.deepEqual(chips(to(0, 1), to(1, 2), to(2, 2)), { 0: '1', 1: '2', 2: '2', 3: '3' });
+  // One who did not have to go again keeps his outline.
+  assert.deepEqual(chips(to(0, 1), out(1), to(0, 2), to(3, 3)), { 0: '2', 1: 'OUT', 2: '3 auto', 3: '3' });
+});
+
+test('who is ahead of one put back goes by where they stood, not by where they started', () => {
+  const two = gameOf(double, walk());
+  const chips = (...gestures: Parameters<typeof read>[1][]) => Object.fromEntries(read(two, ...gestures).chips.map(({ chip, at }) => [chip, at]));
+  // The runner from first was sent past the one from second before the batter landed.
+  assert.deepEqual(chips(to(1, 3), to(0, 2)), { 0: 2, 1: 4, 2: 3 });
+  assert.deepEqual(chips(to(1, 3), to(0, 2), to(1, 3)), { 0: 2, 1: 3, 2: 3 }, 'no one is sent home by it');
+  assert.deepEqual(chips(to(1, 3), to(0, 2), to(2, 2)), { 0: 2, 1: 3, 2: 2 }, 'he went only because the other was coming');
+  assert.deepEqual(chips(to(1, 3), to(0, 3), to(1, 3)), { 0: 3, 1: 3, 2: 4 }, 'the batter on third sends him in either way');
 });

@@ -1,5 +1,6 @@
 // The force chain of docs/SPEC.md §4.4: which runners must move when the batter's chip
-// lands on a base. It is the only place the machine authors an advance on its own.
+// lands on a base. The machine authors an advance on its own only
+// here and where a runner is put back, which reads the same rule again (§4.6, `draft.ts`).
 
 import type { Advance, Base, PlayerId } from './entries.ts';
 

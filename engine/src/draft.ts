@@ -22,6 +22,7 @@ export interface DraftChip {
   player: PlayerId | null;
   at: 0 | 1 | 2 | 3 | 4 | 'OUT';
   auto: boolean; // the force chain moved it last, and the scorer has not confirmed it
+  from: 1 | 2 | 3 | null; // for such a chip, the base it left and can be sent back to
 }
 
 export interface DraftRead {
@@ -51,9 +52,12 @@ export function addGesture(sealed: GameEvent[], gestures: Gesture[], gesture: Ge
   return reading.take(gesture) ? [...gestures, gesture] : gestures;
 }
 
-interface Piece extends DraftChip {
+interface Piece extends Omit<DraftChip, 'from'> {
   runner: Runner; // the base it held when the entry being read began, as an advance names it
   settled: DraftChip['at']; // where he stands if the chain's last word on him is taken back
+  autoThere: boolean; // whether an earlier landing had sent him there
+  stood: number; // the base he stood on when the batter last landed
+  landing: number; // which landing of the batter's the chain last moved him for
 }
 
 // An advance before its cause is known: that can depend on what follows it in the play.
@@ -67,6 +71,7 @@ class Reading {
   private readonly pieces: Piece[] = [];
   private readonly baserunning: BaserunningEvent[] = [];
   private readonly pitches: PlateAppearanceEvent['pitches'] = [];
+  private landings = 0; // of the batter's chip
   private moves: Move[] = []; // since the last pitch, or since the plate appearance ended
 
   constructor(before: GameState, last: number, idAt: (seq: number) => EventId) {
@@ -77,9 +82,9 @@ class Reading {
     if (before.prompt === 'end-game') return;
     for (const base of [3, 2, 1] as const) {
       const player = before.bases[base];
-      if (player !== null) this.pieces.push({ chip: base, runner: base, player, at: base, auto: false, settled: base });
+      if (player !== null) this.pieces.push({ chip: base, runner: base, player, at: base, auto: false, settled: base, autoThere: false, stood: 0, landing: 0 });
     }
-    this.pieces.push({ chip: 0, runner: 0, player: namedBatter(before), at: 0, auto: false, settled: 0 });
+    this.pieces.push({ chip: 0, runner: 0, player: namedBatter(before), at: 0, auto: false, settled: 0, autoThere: false, stood: 0, landing: 0 });
   }
 
   // Whether the gesture had anything to act on.
@@ -113,7 +118,7 @@ class Reading {
     }
     return {
       entries,
-      chips: this.pieces.map(({ chip, player, at, auto }) => ({ chip, player, at, auto })),
+      chips: this.pieces.map(({ chip, player, at, auto, settled }) => ({ chip, player, at, auto, from: auto && settled !== at ? settled as 1 | 2 | 3 : null })),
       half: this.before.half,
       outs,
       count: countOf(this.pitches),
@@ -169,6 +174,10 @@ class Reading {
       piece.settled = to;
       return true;
     }
+    if (piece.auto && piece.settled === to) {
+      this.putBack(piece);
+      return true;
+    }
     if (piece.at === 'OUT' || piece.at >= to) return false;
     this.startOf(piece);
     const landing = piece === this.batter;
@@ -184,6 +193,30 @@ class Reading {
     this.startOf(piece);
     this.push(piece, 'OUT');
     return true;
+  }
+
+  // Takes back what the chain did to this runner (§4.6). Those ahead of him whom the same
+  // landing sent on are asked again whether they had to go, from the back: one who did
+  // only because he was coming goes back too. No one else is touched, and no one is sent
+  // further than he was. Who is ahead goes by where they stood when the batter landed: the
+  // scorer may have moved one runner past another before it.
+  private putBack(back: Piece): void {
+    this.startOf(back);
+    back.auto = false;
+    const last = this.moves.findLast(move => move.runner === 0);
+    // The highest base taken so far by the batter and the runners behind.
+    let taken = Number((this.batter.at === 'OUT' ? last?.from : this.batter.at) ?? 0);
+    const fromTheBack = this.pieces.filter(piece => piece !== this.batter).sort((a, b) => a.stood - b.stood || a.chip - b.chip);
+    for (const piece of fromTheBack) {
+      const ahead = fromTheBack.indexOf(piece) > fromTheBack.indexOf(back);
+      if (piece.auto && ahead && piece.landing === back.landing) {
+        const was = Number(piece.at);
+        this.startOf(piece);
+        if (Number(piece.at) <= taken) this.sendOn(piece, Math.min(taken + 1, was) as 2 | 3 | 4);
+        else piece.auto = piece.autoThere;
+      }
+      if (piece.at !== 'OUT' && piece.at !== 4) taken = Math.max(taken, piece.at);
+    }
   }
 
   // Makes the piece ready for the scorer's own advance. One the force chain moved is
@@ -215,8 +248,12 @@ class Reading {
   // runners he had pushed got there. Not at home: a run in on the machine's word can still
   // be put out, from the base he left for it.
   private pushForced(landing: 1 | 2 | 3 | 4): void {
+    this.landings += 1;
     for (const piece of this.pieces) {
-      if (piece.at !== 4) piece.settled = piece.at;
+      if (piece.at === 4) continue;
+      piece.settled = piece.at;
+      piece.stood = Number(piece.at);
+      piece.autoThere = piece.auto;
     }
     while (this.pushChain(landing));
   }
@@ -234,11 +271,16 @@ class Reading {
     for (const { from, to } of chain) {
       const piece = on.get(from);
       if (piece === undefined || to === 'OUT') continue;
-      this.moves.push({ runner: piece.runner, from, to, origin: 'auto' });
-      piece.at = to;
-      piece.auto = true;
+      this.sendOn(piece, to as 2 | 3 | 4);
+      piece.landing = this.landings;
     }
     return chain.length > 0;
+  }
+
+  private sendOn(piece: Piece, to: 2 | 3 | 4): void {
+    this.moves.push({ runner: piece.runner, from: piece.at as Advance['from'], to, origin: 'auto' });
+    piece.at = to;
+    piece.auto = true;
   }
 
   private get batter(): Piece {

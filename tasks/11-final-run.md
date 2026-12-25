@@ -2,7 +2,7 @@
 
 ## Context
 
-Opened at the kickoff, 2026-12-19, by the developer. The step that closes phase 1 (`CLAUDE.md`, *Division of labour*). Its terms were set at the kickoff and are not changed at the end.
+Opened at the kickoff, 2026-12-19, by the developer. The step that closes phase 1, and since 2026-12-24 its phone track (`docs/SPEC.md`, *Scope*; `CLAUDE.md`, *Division of labour*). Its terms were set at the kickoff and are not changed at the end.
 
 - **Who:** the developer, as the scorer.
 - **What:** three full games, each scored on the phone from first pitch to last out, at the speed of the broadcast. Recorded games count.

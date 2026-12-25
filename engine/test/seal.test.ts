@@ -52,6 +52,21 @@ test('of two chips left on one base, the one that arrived last holds it', () => 
   assert.equal(three.state.bases[2], 'a3');
 });
 
+test('once the half is over, where the other runners stand refuses nothing', () => {
+  const flyOut = () => pa('', adv(0, 0, 'OUT'));
+  // The bases loaded, two out; the runner from first goes to second, held there or passed.
+  const full = [lineup(), pa('', adv(0, 0, 3)), pa('', adv(0, 0, 2)), pa('bbbb'), flyOut(), flyOut()];
+  const crowded = [adv(1, 1, 2, 'stolen'), adv(3, 3, 'OUT', 'caught')];
+  assert.deepEqual(sealing(...full, br(0, true, ...crowded)), []);
+  assert.deepEqual(sealing(...full, br(0, true, adv(1, 1, 3, 'stolen'), adv(3, 3, 'OUT', 'caught'))), []);
+  assert.deepEqual(sealing(...full.slice(0, -1), br(0, true, ...crowded)), ['the runner from first and the runner from second are both on second']);
+  // One who scored past another still has.
+  assert.deepEqual(
+    sealing(...full, br(0, true, adv(1, 1, 4, 'stolen'), adv(3, 3, 'OUT', 'caught'))),
+    ['the runner from first has passed the runner from second, who was ahead of him'],
+  );
+});
+
 test('a runner passing a runner ahead of him: the one who passed and the one passed are named', () => {
   // a1 on second, a2 on first; a3 singles, the runner from first goes to third and the
   // runner from second is held at second.

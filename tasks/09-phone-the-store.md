@@ -4,6 +4,8 @@
 
 Opened at the kickoff, 2026-12-19, by the developer. The tables of `docs/SPEC.md` §7 on the phone: teams, players, games with their keys, entries and the saved draft. Sync is not phase 1.
 
+Left here by the review of task `08`: "reopen" needs the taps of the last play, and while a play is open again the taps made since it wait in memory only (`last` and `reopened` in `phone/src/game.ts`). A store that saves the log and the draft alone would lose both when the app is killed.
+
 **Promise** — A game survives the app being closed, killed or crashing, at any moment, and nothing the scorer entered is lost.
 
 **Acceptance**

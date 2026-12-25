@@ -11,7 +11,7 @@ import { practiceLineup } from '../src/practice-game.ts';
 const BOARDS = [fieldOf(360, 330), fieldOf(412, 460)];
 const move = (chip: 0 | 1 | 2 | 3, to: 1 | 2 | 3 | 4): Gesture => ({ kind: 'move', chip, to });
 const EVERY: Gesture[] = [
-  move(0, 1), move(0, 2), move(0, 3), move(0, 4), move(1, 2), move(1, 3), move(1, 4), move(2, 3), move(2, 4), move(3, 4),
+  move(1, 1), move(2, 2), move(3, 3), move(0, 1), move(0, 2), move(0, 3), move(0, 4), move(1, 2), move(1, 3), move(1, 4), move(2, 3), move(2, 4), move(3, 4),
   ...([0, 1, 2, 3] as const).map((chip): Gesture => ({ kind: 'out', chip })),
 ];
 

@@ -975,3 +975,69 @@ Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board
 **Why** — The button was one more tap for every batter, and said nothing the next pitch does not say. A play sealed by itself would close the time in which runners are moved. A pitch tapped by mistake now seals a play, so undo has to reach past it.
 
 Source: [tasks/07-phone-the-board-and-the-keypad.md](../tasks/07-phone-the-board-and-the-keypad.md)
+
+## D118 · 2026-12-24 · Reopen keeps what was tapped since, and makes it again
+
+**Decision** — "Reopen" opens the last play with one tap, whatever has been tapped since. Those taps wait, and are made again when the play is sealed, each as long as it is about the same player. The rest are left out, and that is said (`docs/SPEC.md` §3.3).
+**Rejected** — Leaving it to undo, which reaches the last play one tap at a time and takes the next batter's pitches with it. Dropping the pitches when the play is reopened. Keeping every tap, whoever it would now be about.
+**Why** — The scorer notices a wrong play while the next batter is already up, and would have to remember his count. A chip is named by its base, so a tap kept for a base where another player now stands would move the wrong runner.
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D119 · 2026-12-24 · Reopen opens one play, and is its own way out
+
+**Decision** — While a play is open again the button reads "cancel" and closes it as it was. Undo stops at the play's first tap. An older play is not reached this way.
+**Rejected** — Reopening play after play, back through the game. Undo leaving the reopened play.
+**Why** — The task asks for the play just sealed. Correcting any past entry needs the queue of `docs/SPEC.md` §5.2, since later plays may no longer make sense. If undo closed the play, the scorer could not take back its last tap, which is what reopening is for.
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D120 · 2026-12-24 · A runner is put back by sending him to the base he left
+
+**Decision** — Rolling back an automatic advance is the gesture that exists already, a chip moved to a base. Tapping an outlined chip selects it, as before, and the line above the buttons becomes a button that does it. The chain is then read again for those ahead of him whom the same landing sent on, and for no one else.
+**Rejected** — A gesture of its own. A menu on the chip. Rolling back at the tap alone. Running the chain again with him in it, which would send him straight off again.
+**Why** — An outlined chip is also tapped to confirm it, to move it further and to put it out, so a tap can only offer. Dragging him back where he came from is what a scorer would try first.
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D121 · 2026-12-24 · Where the others stand does not matter after the third out
+
+**Decision** — With the third out made, two runners on one base or one past another are no longer an issue, at the seal and in the queue alike. One who scored past another still is.
+**Rejected** — Leaving it to the scorer to sort them out. Lifting it for the seal alone.
+**Why** — The half is over and the bases are cleared, so nothing in the game depends on it. A run does. The seal and the queue are one check (§5.1).
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D122 · 2026-12-24 · An entry logged between plays is task 10's to carry through a reopened play
+
+**Decision** — "Reopen" carries over the taps made since the last play, and no entry of another kind. Task `10`, which makes the first such entry, has it in its context.
+**Rejected** — Building it now, against entries no one can make yet.
+**Why** — Only sealing a play adds to the log today, so nothing can be lost, and whether a substitution waits, comes back or is said to be left out depends on how task `10` enters it.
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D123 · 2026-12-24 · Undo brings a cancelled correction back once
+
+**Decision** — Undo right after "cancel" opens the play again with what was corrected in it. Closed again without another tap, it stays closed, and the next undo takes back a tap made before.
+**Rejected** — Undo going straight to the tap before the play was opened. Undo opening the play after every "cancel".
+**Why** — A mistaken tap on "cancel" lost the correction, and the undo that followed took away a good pitch as well. Opening it every time would leave no way back past it.
+
+Source: [tasks/08-phone-draft-seal-and-reopen.md](../tasks/08-phone-draft-seal-and-reopen.md)
+
+## D124 · 2026-12-24 · The server track runs alongside the phone
+
+**Decision** — The server, the team table, the daily capture and pre-game stats (tasks `20` to `23`) are part of phase 1 and are built alongside the phone steps `09` to `11`, in either order, as Build Spec v4 §11 had it. The phone and the server meeting, the leaders and series pages and the diary (tasks `24` to `26`) follow once what they need is there. The developer decided this. The final run (`11`) keeps its terms and closes the phone track; phase 1 is over when it and `20` to `23` are done.
+**Rejected** — The server and the stats after the final run. Leaving them out of the plan until phase 1 is over, as decided at the kickoff.
+**Why** — The app will be used for real games with real stats, and the team table is useful for the podcast with no game scored. Nothing in steps `20` to `23` waits for the phone. The one part that cannot catch up is the daily capture, and the season is months away.
+Supersedes: D3
+Not in scope: a substitution or pitching change in the middle of a plate appearance
+Not in scope: the fielding-credit pad
+Not in scope: telling a wild pitch from a passed ball
+Not in scope: earned runs
+Not in scope: the box score, line score, play-by-play and traditional-card views
+Not in scope: Retrosheet export and import
+Not in scope: importing MLB play-by-play as a feature (task 05 only tries it once)
+Not in scope: the e-ink board variant
+Not in scope: support for the extra-innings placed runner, and any rule variant
+
+Source: [tasks/the-server-track-is-back-in-the-plan.md](../tasks/the-server-track-is-back-in-the-plan.md)

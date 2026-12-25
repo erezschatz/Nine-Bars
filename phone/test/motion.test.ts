@@ -6,7 +6,7 @@ import type { BoardChip } from '../src/game.ts';
 import { CASCADE_MS, cascade, dropAt, feltFor, fieldOf, movedChips, pathOf, spotOf, spotsOf } from '../src/motion.ts';
 
 const field = fieldOf(412, 460);
-const chip = (key: string, at: BoardChip['at'], auto = false): BoardChip => ({ key, label: key, chip: 0, player: key, at, auto });
+const chip = (key: string, at: BoardChip['at'], auto = false): BoardChip => ({ key, label: key, chip: 0, player: key, at, auto, from: null });
 
 test('a cascade goes one after another and is over in 300ms', () => {
   for (const moving of [1, 2, 3, 4]) {

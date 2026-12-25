@@ -3,7 +3,7 @@
 MlbApi is the developer's existing web app for official MLB stats. It stays in use until
 Nine Bars shows everything it shows. This file says how it works today, read from its
 code (version 1.6.0, `~/dev/MlbApi` on the developer's machine) on 2026-12-19. Nothing
-here is phase 1; it is the reference for the work after it (`docs/SPEC.md` §8–§10).
+here is built yet; it is the reference for the stats pages (`docs/SPEC.md` §8–§10).
 
 ## What it shows
 

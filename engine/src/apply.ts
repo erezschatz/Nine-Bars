@@ -141,14 +141,16 @@ export function applyPlay(before: GameState, event: PlateAppearanceEvent | Baser
 
   // Two chips on one base, and a runner who passed the one ahead of him, are said by chip
   // (§5.1), as the scorer sees them on the board. The entry is applied as written: the
-  // chip that arrived last holds the base, and the queue shows the entry to correct.
+  // chip that arrived last holds the base, and the queue shows the entry to correct. Once
+  // the half is over no one holds a base, so only a run can still be out of order.
+  const halfOver = outs >= 3;
   const holder = new Map<1 | 2 | 3, ChipKey>();
   for (const [chip, base] of where) {
     const there = holder.get(base);
-    if (there !== undefined) issue(`${chipName(chip)} and ${chipName(there)} are both ${placeName(base)}`);
+    if (there !== undefined && !halfOver) issue(`${chipName(chip)} and ${chipName(there)} are both ${placeName(base)}`);
     holder.set(base, chip);
   }
-  passed(where, crossed, out, issue);
+  passed(where, crossed, out, halfOver, issue);
 
   state.bases = { 1: null, 2: null, 3: null };
   for (const [chip, base] of where) {
@@ -233,12 +235,14 @@ function playableAdvances(
 // on bases (the batter at the plate behind them all), the trailing one may not end it
 // further round while the lead one is still on the field. A chip out is off the field and
 // can be passed; two that scored are in lead-runner-first order. A placed runner began on
-// no base, so no one was ahead of or behind him, and he is left out.
-function passed(where: Map<ChipKey, 1 | 2 | 3>, crossed: Set<ChipKey>, out: Set<ChipKey>, issue: Report): void {
+// no base, so no one was ahead of or behind him, and he is left out. After the third out
+// only one who scored can have passed another.
+function passed(where: Map<ChipKey, 1 | 2 | 3>, crossed: Set<ChipKey>, out: Set<ChipKey>, halfOver: boolean, issue: Report): void {
   const reached = new Map<ChipKey, number>(where);
   for (const chip of crossed) reached.set(chip, 4);
   const onField = [...reached].filter(([chip]) => !chip.startsWith('placed ') && !out.has(chip));
   for (const [trail, trailAt] of onField) {
+    if (halfOver && !crossed.has(trail)) continue;
     for (const [lead, leadAt] of onField) {
       if (Number(trail) < Number(lead) && trailAt > leadAt) {
         issue(`${chipName(trail)} has passed ${chipName(lead)}, who was ahead of him`);

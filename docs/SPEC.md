@@ -18,23 +18,28 @@ One scorer, one phone, one server. No collaboration, no accounts, no live feed f
 
 ## Scope
 
-**Phase 1: the engine and the phone scorer.** Sections 1–7 of this file, except sync (§7.2) and Retrosheet (§7.3). Within them, phase 1 leaves out: a change in the middle of a plate appearance; the fielding-credit pad; the wild pitch / passed ball refinement; earned runs; the box, line, play-by-play and traditional-card views; the e-ink board variant.
+**Phase 1 has two tracks, built alongside each other.**
 
-**Not phase 1: everything that needs the server.** Sync, the diary, pre-game stats, the daily capture, live official stats and the stats pages (§7.2, §8–§10). They are specified here so that phase 1 stores what they will need: the keys of §7 and the lineup, substitutions and pitching changes in the log.
+- **The engine and the phone scorer**: sections 1–7 of this file, except sync (§7.2) and Retrosheet (§7.3). Within them, phase 1 leaves out: a change in the middle of a plate appearance; the fielding-credit pad; the wild pitch / passed ball refinement; earned runs; the box, line, play-by-play and traditional-card views; the e-ink board variant.
+- **The server and the stats**: the server, the team table on a desktop page, the daily capture and pre-game stats (§8–§10). It needs nothing from the phone, and is useful with no scored game.
+
+**Once both are there:** sync (§7.2) and pre-game stats on the card; the leaders, player and series pages; the diary (§8). Phase 1 stores what they need: the keys of §7 and the lineup, substitutions and pitching changes in the log.
+
+Phase 1 is over when both tracks are: the final run (`tasks/11-final-run.md`) closes the phone's, and task `23` is the last of the server's.
 
 There is no date this has to be ready by.
 
 ## Architecture
 
-Five parts; §10 has the table. Phase 1 builds the first two.
+Five parts; §10 has the table. The first two are the phone track, the other three the server track.
 
 | Part | Folder | What it is |
 |---|---|---|
 | Engine | `engine/` | The entry types, the fold, validation. Pure TypeScript, no dependencies. |
 | Phone | `phone/` | The scorer: surface, draft, local store. |
-| Server | `server/` | Not phase 1. The store of all games, diary folds, official pulls. Standalone Node; mounted in Atrium later, once Atrium's API for hosted apps is settled. |
-| Stat functions | `stats/` | Not phase 1. dERA, RP/G, wEO+ and the column logic, moved in from MlbApi. |
-| Stats pages | `server/` | Not phase 1. Web pages served by the server: the team table, leaders, series. |
+| Server | `server/` | The store of all games, diary folds, official pulls. Standalone Node; mounted in Atrium later, once Atrium's API for hosted apps is settled. |
+| Stat functions | `stats/` | dERA, RP/G, wEO+ and the column logic, moved in from MlbApi. |
+| Stats pages | `server/` | Web pages served by the server: the team table, leaders, series. |
 
 ## Stack
 
@@ -332,6 +337,9 @@ A real baseball moment, not a UI invention:
 ### 3.3 Reopen and amend
 
 - **Reopen the play just sealed** is one tap: pull the last entry or entries back into the draft, fix, seal again.
+  - What has been tapped since waits. When the play is sealed again it replaces the one it was, and those taps are made again on the board it leaves, in order, as long as each is still about the same player and can be taken: a count of 2-1 on the next batter survives the correction of the play before. Any that no longer fit are left out, with every tap after them, and the line above the buttons says so. A pitch that seals the play is then not taken either: it came after them, and has to be tapped again in its turn.
+  - Undo in a reopened play takes back its taps one by one and stops at the first, also when that was the pitch that sealed the play before. A second tap on the button, which then reads "cancel", closes the play as it was, with what was tapped since. Undo right after that opens it again with what was corrected in it; closed a second time without another tap, it stays closed, and undo goes on back through the game.
+  - It opens the last play only. The phone opens it from the taps it was made of, which it holds in memory.
 - **Amend any past entry**: edit it in place, fold the whole log again, reconcile (§5.2).
 
 Both are the same operation at different distances. Because entries carry no derived context (§2.1), folding again recomputes innings, slots, pitchers, outs, score and occupancy for everything after, with no manual bookkeeping.
@@ -352,7 +360,7 @@ readDraft(sealed, gestures, idAt)        // the entries a seal would add, the ch
 addGesture(sealed, gestures, gesture)    // the draft with it, or the same draft when it has nothing to act on
 ```
 
-A `chip` is named by the base it held when the draft began, `0` for the batter, and keeps that name until the seal. Reading the gestures needs the rules, so it is the engine's (`engine/src/draft.ts`). Taking back a gesture is reading the list without it. A gesture with nothing to act on is not taken by the draft (the phone gives a pitch after the play to the next batter, §3.2): a pitch after the plate appearance or the half is over, a pitch while two runners stand on one base or one has passed another (no pitch is thrown then, and the entry it would close could never be sealed; the line above the buttons says who is in the way, as at the seal), a chip already out, a chip home on the scorer's own move, a chip sent to a base it is on or past. A chip the machine brought home can still be put out.
+A `chip` is named by the base it held when the draft began, `0` for the batter, and keeps that name until the seal. Reading the gestures needs the rules, so it is the engine's (`engine/src/draft.ts`). Taking back a gesture is reading the list without it. A gesture with nothing to act on is not taken by the draft (the phone gives a pitch after the play to the next batter, §3.2): a pitch after the plate appearance or the half is over, a pitch while two runners stand on one base or one has passed another (no pitch is thrown then, and the entry it would close could never be sealed; the line above the buttons says who is in the way, as at the seal), a chip already out, a chip home on the scorer's own move, a chip sent to a base it is on or past, but for one the machine moved, sent back to the base he left (§4.6). A chip the machine brought home can still be put out.
 
 What a gesture does not say, and how it is read:
 
@@ -497,7 +505,7 @@ On paper, Reisner breaks in two places, and both are a shortage of boxes: the th
 
 ### 4.6 Rollback of auto-applied advances
 
-Rollback is a **draft operation**, not a reducer concern. Tapping a provisional chip offers "undo this advance", which removes that `origin: 'auto'` advance from the draft and re-runs `forceChain`. After the seal, use §3.3.
+Rollback is a **draft operation**, not a reducer concern. Tapping a provisional chip offers "undo this advance", which removes that `origin: 'auto'` advance from the draft and reads the force rule again for the runners ahead of him. In the draft it is one more gesture: his chip moved to the base he left (`from` in the chips of `readDraft`). The chain is then read again for the runners ahead of him whom the same landing of the batter's sent on: one who went only because he was coming goes back too, one who had to go in any case stays. Who is ahead goes by where they stood when the batter landed, since the scorer may have moved one runner past another before it, and no one is sent further than he was. No one else is touched: not a runner behind him, nor one the scorer has placed, nor one an earlier landing had forced, a run in on it included. That usually leaves two chips on a base, for the scorer to sort out before the seal. If the batter then goes on to another base, the chain takes him along again; a runner who then had no need to go on has nothing to take back. After the seal, use §3.3.
 
 ### 4.7 Test surface
 
@@ -552,6 +560,8 @@ The draft must be legal before it is saved. Rejected: two chips on one base; a r
 
 A rejection says *which chip* and *why*, in one line, and leaves the draft open.
 
+Once the third out is made, two chips on one base, or one past another, refuse nothing: no one holds a base in a half that is over. A runner who scored past another is still refused.
+
 The check is the fold: `sealIssues(sealed, draft)` folds the sealed log and the draft's entries as one log and gives the issues the draft adds to the reconciliation queue; the draft seals only when there are none. Each is a rejection. Folded as one log, a draft is checked where the log will hold it: a `seq` or an id the sealed log already has is refused with the issue the queue would show. A draft is sealed at the end of the log: one at a free `seq` before a sealed entry is refused for its place, even when it fits, since it would re-credit sealed plays with nothing said; an entry added in the past is an amendment (§3.3). The sealed log's own issues do not refuse a draft, so a game in the queue can still be scored on. The rules are the fold's (§4.8), so a past entry amended into breaking one is in the reconciliation queue with the same line the seal would have refused it with:
 
 | Rejected | The line, for example |
@@ -605,7 +615,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 │        DIAMOND          │  ~55% — chips, always the same board
 │ (27)             (OUT)  │  the batter on deck; where a chip is put out
 ├─────────────────────────┤
-│  [ next batter ]  [↶]   │  seal + undo — deliberately OUT of the thumb arc (§6.4)
+│ [next batter] [⟲]  [↶]  │  seal, reopen, undo — deliberately OUT of the thumb arc (§6.4)
 ├─────────────────────────┤
 │ [called] [swing] [foul] │
 │ [        ball        ]  │  ~30% — keypad, in the thumb arc
@@ -625,7 +635,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 
 ### 6.3 Provisional rendering
 
-Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback. A run the machine brought in waits beside the plate, outlined, until the seal; one the scorer brought in leaves at once. The batter who walks is filled: the count put him there, and no runner's advance is his.
+Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback, in the line above the buttons ("put 12 back on first"), until a seal or a pitch is refused and the line says why; moving the chip to that base does the same. A run the machine brought in waits beside the plate, outlined, until the seal; one the scorer brought in leaves at once. The batter who walks is filled: the count put him there, and no runner's advance is his.
 
 ### 6.3a Motion
 
@@ -853,7 +863,7 @@ The folders are in *Architecture*, at the top of this file.
 
 ## Not verified yet
 
-These belong to work after phase 1. Each is checked when its part is built.
+These belong to the server and the stats. Each is checked when its part is built.
 
 - Whether MLB's API returns all players in one call. The answer decides whether the daily capture (§9.2) is one request or about 1,500, and the leaders want it too.
 - Whether the league totals behind the RPPA constant can be asked for by date range, or need their own daily capture.

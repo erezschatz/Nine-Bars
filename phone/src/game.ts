@@ -6,14 +6,22 @@ import { addGesture, readDraft, type DraftChip, type DraftRead, type Gesture } f
 import type { GameEvent, PlayerId, Runner } from '../../engine/src/entries.ts';
 import { emptyGame, foldLog, sealIssues } from '../../engine/src/fold.ts';
 
-export interface Game {
+// The play being entered, and the log it is entered on.
+interface Play {
   log: GameEvent[];
   draft: Gesture[];
+  last: Play | null; // the play sealed before it, as it was entered
+}
+
+export interface Game extends Play {
   before: Game | null; // as it stood before the last tap
+  reopened: Game | null; // while the last play is open again: the game it was reopened from
+  cancelUndone: boolean; // and undo has opened it again after a "cancel"
+  lost: number; // the taps made after a reopened play that no longer fitted when it was sealed again
 }
 
 export function newGame(lineup: GameEvent): Game {
-  return { log: [lineup], draft: [], before: null };
+  return { log: [lineup], draft: [], last: null, before: null, reopened: null, cancelUndone: false, lost: 0 };
 }
 
 export interface BoardChip extends Omit<DraftChip, 'chip' | 'at'> {
@@ -38,7 +46,7 @@ export function viewOf(game: Game): BoardView {
   const labelOf = (player: PlayerId | null) => String(order.find(slot => slot.player === player)?.uniform ?? '?');
   const chips: BoardChip[] = read.chips.map(chip => ({ ...chip, key: chip.player ?? `chip ${chip.chip}`, label: labelOf(chip.player) }));
   if (read.onDeck !== null) {
-    chips.push({ chip: null, player: read.onDeck, at: 'DECK', auto: false, key: read.onDeck, label: labelOf(read.onDeck) });
+    chips.push({ chip: null, player: read.onDeck, at: 'DECK', auto: false, from: null, key: read.onDeck, label: labelOf(read.onDeck) });
   }
   return { ...read, chips, over: state.prompt === 'end-game' };
 }
@@ -53,19 +61,43 @@ export function homeCallsUp({ chips, prompt }: BoardView): boolean {
 // is the next batter's: the play is sealed first, where it can be (§3.2).
 export function gesture(game: Game, made: Gesture): Game {
   const draft = addGesture(game.log, game.draft, made);
-  if (draft !== game.draft) return { log: game.log, draft, before: game };
+  if (draft !== game.draft) return { ...game, draft, before: game, cancelUndone: false, lost: 0 };
   return made.kind === 'pitch' ? pitchToNext(game, made) : game;
 }
 
 function pitchToNext(game: Game, pitch: Gesture): Game {
-  const { log } = seal(game).game;
-  const draft = addGesture(log, [], pitch);
+  const sealed = seal(game).game;
   // Not sealed, or the game is over and there is no next batter.
-  return log === game.log || draft.length === 0 ? game : { log, draft, before: game };
+  if (sealed === game) return game;
+  // Taps before this pitch were left out: it would count in their place. It waits with them.
+  if (sealed.lost > 0) return sealed;
+  const next = gesture(sealed, pitch);
+  return next === sealed ? game : { ...next, before: game };
 }
 
+// Why a pitch was not taken. The play it would seal may stand, and the taps that waited for
+// it (`reopen`) not.
+export function pitchRefusal(game: Game): string | null {
+  return standing(game) ?? standing(seal(game).game);
+}
+
+// In a reopened play it takes back the play's own taps, however they got there, and stops
+// at the first; `reopen` closes it.
 export function undo(game: Game): Game {
-  return game.before ?? game;
+  if (game.reopened === null) return game.before ?? game;
+  return game.draft.length === 0 ? game : { ...game, draft: game.draft.slice(0, -1), cancelUndone: false, lost: 0 };
+}
+
+// Opens the play sealed last again (§3.3). What was tapped since waits, and is made again
+// when the play is sealed. With one open already, it is closed as it was; undo then brings
+// back what was corrected in it, once, so that undo after undo still goes back in the game.
+export function reopen(game: Game): Game {
+  if (game.reopened !== null) {
+    const corrected = game.draft !== game.reopened.last?.draft;
+    if (!corrected || game.cancelUndone) return game.reopened;
+    return { ...game.reopened, before: { ...game, cancelUndone: true } };
+  }
+  return game.last === null ? game : { ...game.last, before: game, reopened: game, cancelUndone: false, lost: 0 };
 }
 
 // Why the draft cannot stand as it is, in one line, or null when it can. The seal is
@@ -80,5 +112,28 @@ export function seal(game: Game): { game: Game; refusal: string | null } {
   const { entries } = readDraft(game.log, game.draft, idAt);
   if (entries.length === 0) return { game, refusal: null };
   const refusal = standing(game);
-  return refusal === null ? { game: { log: [...game.log, ...entries], draft: [], before: game }, refusal } : { game, refusal };
+  if (refusal !== null) return { game, refusal };
+  const log = [...game.log, ...entries];
+  const waiting = game.reopened;
+  const draft = waiting === null ? [] : madeAgain(waiting, log);
+  const last = { log: game.log, draft: game.draft, last: game.last };
+  const lost = (waiting?.draft.length ?? 0) - draft.length;
+  return { game: { log, draft, last, before: game, reopened: null, cancelUndone: false, lost }, refusal };
+}
+
+// The taps that waited for a reopened play, on the board it now leaves. A chip is named by
+// its base (§3.4), so they are taken as long as each is still about the same player.
+function madeAgain(waiting: Game, log: GameEvent[]): Gesture[] {
+  const was = readDraft(waiting.log, [], idAt).chips;
+  const is = readDraft(log, [], idAt).chips;
+  let draft: Gesture[] = [];
+  for (const made of waiting.draft) {
+    const about = made.kind === 'pitch' ? 0 : made.chip;
+    const player = is.find(({ chip }) => chip === about)?.player;
+    if (player === undefined || player !== was.find(({ chip }) => chip === about)?.player) break;
+    const next = addGesture(log, draft, made);
+    if (next === draft) break;
+    draft = next;
+  }
+  return draft;
 }

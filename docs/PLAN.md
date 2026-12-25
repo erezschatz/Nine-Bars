@@ -15,12 +15,21 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [05-a-real-game-through-the-engine](../tasks/05-a-real-game-through-the-engine.md) — A real game through the engine · done
 - [06-choose-the-phone-framework](../tasks/06-choose-the-phone-framework.md) — Choose the phone framework · done
 - [07-phone-the-board-and-the-keypad](../tasks/07-phone-the-board-and-the-keypad.md) — Phone: the board and the keypad · done
-- [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen
+- [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen · recorded, 1 box open
 - [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store
 - [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation
+- [10a-phone-the-design-run](../tasks/10a-phone-the-design-run.md) — Phone: the design run
 - [11-final-run](../tasks/11-final-run.md) — Final run
+- [20-server-the-skeleton](../tasks/20-server-the-skeleton.md) — Server: the skeleton
+- [21-stats-page-the-team-table](../tasks/21-stats-page-the-team-table.md) — Stats page: the team table
+- [22-server-the-daily-capture](../tasks/22-server-the-daily-capture.md) — Server: the daily capture
+- [23-server-pre-game-stats](../tasks/23-server-pre-game-stats.md) — Server: pre-game stats
+- [24-the-phone-and-the-server-meet](../tasks/24-the-phone-and-the-server-meet.md) — The phone and the server meet
+- [25-stats-pages-leaders-players-and-series](../tasks/25-stats-pages-leaders-players-and-series.md) — Stats pages: leaders, players and series
+- [26-stats-pages-the-diary](../tasks/26-stats-pages-the-diary.md) — Stats pages: the diary
 - [add-an-mit-licence](../tasks/add-an-mit-licence.md) — Add an MIT licence · done
 - [pnpm-and-the-agent-runs-the-tests](../tasks/pnpm-and-the-agent-runs-the-tests.md) — pnpm, and the agent runs the engine's tests · done
+- [the-server-track-is-back-in-the-plan](../tasks/the-server-track-is-back-in-the-plan.md) — The server track is back in the plan · recorded, 1 box open
 
 ## Milestones
 
@@ -28,16 +37,12 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 
 ## Not in scope
 
-- sync between the phone and the server (D3)
-- the server, the diary and its folds across games (D3)
-- pre-game stats, the hover on the card and the daily capture (D3)
-- live official stats and the stats pages that replace MlbApi (D3)
-- a substitution or pitching change in the middle of a plate appearance (D3)
-- the fielding-credit pad (D3)
-- telling a wild pitch from a passed ball (D3)
-- earned runs (D3)
-- the box score, line score, play-by-play and traditional-card views (D3)
-- Retrosheet export and import (D3)
-- importing MLB play-by-play as a feature (task 05 only tries it once) (D3)
-- the e-ink board variant (D3)
-- support for the extra-innings placed runner, and any rule variant (D3)
+- a substitution or pitching change in the middle of a plate appearance (D124)
+- the fielding-credit pad (D124)
+- telling a wild pitch from a passed ball (D124)
+- earned runs (D124)
+- the box score, line score, play-by-play and traditional-card views (D124)
+- Retrosheet export and import (D124)
+- importing MLB play-by-play as a feature (task 05 only tries it once) (D124)
+- the e-ink board variant (D124)
+- support for the extra-innings placed runner, and any rule variant (D124)

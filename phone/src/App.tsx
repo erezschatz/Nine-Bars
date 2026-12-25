@@ -2,19 +2,20 @@
 // the pitch keypad.
 
 import { useMemo, useRef, useState } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import type { Gesture } from '../../engine/src/draft.ts';
 import type { Runner } from '../../engine/src/entries.ts';
 import { Board } from './Board.tsx';
-import { gesture, homeCallsUp, newGame, seal, standing, undo, viewOf, type Game } from './game.ts';
+import { gesture, homeCallsUp, newGame, pitchRefusal, reopen, seal, undo, viewOf, type BoardView, type Game } from './game.ts';
 import { Key, Keypad } from './Keypad.tsx';
 import { inBothLooks } from './look.ts';
 import { CASCADE_MS, feltFor } from './motion.ts';
 import { practiceLineup } from './practice-game.ts';
 import { useLook } from './useLook.ts';
 
+const BASES = { 1: 'first', 2: 'second', 3: 'third' };
 const PROMPTS = { 'next-batter': 'next batter', 'end-inning': 'end inning', 'end-game': 'end game' };
 
 export function App() {
@@ -37,6 +38,13 @@ export function App() {
     setSelected(chip);
   }
 
+  function pick(chip: Runner) {
+    // What was said gives way to the offer to put him back.
+    const offered = viewOf(current.current).chips.some(each => each.chip === chip && each.from !== null);
+    if (offered) setSaid(null);
+    select(chosen.current === chip && !(offered && said !== null) ? null : chip);
+  }
+
   function show(next: Game) {
     current.current = next;
     setGame(next);
@@ -51,7 +59,7 @@ export function App() {
     const next = gesture(before, made);
     if (next === before) {
       // The chip chosen stays chosen: the next tap is still meant for it.
-      if (made.kind === 'pitch') setSaid(standing(before));
+      if (made.kind === 'pitch') setSaid(pitchRefusal(before));
       return false;
     }
     feel(feltFor(viewOf(before).chips, viewOf(next).chips));
@@ -83,6 +91,13 @@ export function App() {
     return sealed.game !== before;
   }
 
+  function reopenLast() {
+    const before = current.current;
+    const next = reopen(before);
+    if (next !== before) show(next);
+    else setSaid('no play has been sealed yet');
+  }
+
   function callUp(): boolean {
     const came = next();
     calledUp.current = true;
@@ -90,8 +105,10 @@ export function App() {
   }
 
   const batter = view.chips.find(chip => chip.chip === 0);
-  const note = said ?? (view.batterStays ? `${batter?.label} is still at bat, and leads off next time` : '');
+  const note = said ?? noteOf(game, view, batter?.label);
   const { balls, strikes } = view.count;
+  // A runner the machine moved, once tapped, can be put back (§6.3).
+  const moved = view.chips.find(chip => chip.auto && chip.chip === selected);
   return (
     <View style={styles.screen}>
       <StatusBar barStyle={look === 'dark' ? 'light-content' : 'dark-content'} />
@@ -103,19 +120,31 @@ export function App() {
       <Board
         chips={view.chips}
         selected={selected}
-        onSelect={chip => select(chosen.current === chip ? null : chip)}
+        onSelect={pick}
         onTarget={tapTarget}
         onDrop={sendTo}
         onCallUp={callUp}
       />
-      <Text style={styles.note} numberOfLines={2}>{note}</Text>
+      {moved?.from && said === null ? (
+        <Pressable accessibilityRole="button" hitSlop={6} style={styles.offer} onPress={() => sendTo(moved.from!, moved.chip!)}>
+          <Text style={styles.offerText}>put {moved.label} back on {BASES[moved.from]}</Text>
+        </Pressable>
+      ) : <Text style={styles.note} numberOfLines={2}>{note}</Text>}
       <View style={styles.actions}>
         <Key label={view.over ? 'game over' : PROMPTS[view.prompt]} onPress={next} wide strong />
+        <Key label={game.reopened === null ? 'reopen' : 'cancel'} onPress={reopenLast} />
         <Key label="undo" onPress={() => show(undo(current.current))} />
       </View>
       <Keypad onPitch={outcome => make({ kind: 'pitch', outcome })} />
     </View>
   );
+}
+
+function noteOf(game: Game, view: BoardView, batter?: string): string {
+  if (game.lost > 0) return 'what was tapped after that play no longer fits it, and has to be tapped again';
+  if (view.batterStays) return `${batter} is still at bat, and leads off next time`;
+  if (game.reopened !== null) return `${batter}'s play is open again`;
+  return '';
 }
 
 // Felt when the chips have landed.
@@ -132,5 +161,7 @@ const sheets = inBothLooks(colors => StyleSheet.create({
   strip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 10 },
   stripText: { fontSize: 24, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   note: { height: 44, paddingHorizontal: 16, paddingTop: 4, fontSize: 15, color: colors.accent, textAlign: 'center' },
+  offer: { height: 36, marginVertical: 4, marginHorizontal: 8, borderRadius: 10, borderWidth: 2, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  offerText: { fontSize: 17, fontWeight: '600', color: colors.accent },
   actions: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, marginBottom: 8 },
 }));

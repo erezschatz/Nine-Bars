@@ -2,7 +2,7 @@
 
 One person's baseball suite: a phone app to score games, a diary of what was scored, and
 official stats pulled from MLB for commentary. Phase 1 builds the rules engine and the
-phone scorer.
+phone scorer and, alongside them, the server and the first stats page.
 
 - What it is and how it is built: `docs/SPEC.md`
 - What was decided: `docs/DECISIONS.md`

@@ -2,7 +2,7 @@
 
 Nine Bars is one person's baseball suite: a phone app to score games, a diary of what was
 scored, and official stats pulled from MLB for commentary. Phase 1 builds the rules engine
-and the phone scorer.
+and the phone scorer and, alongside them, the server and the first stats page.
 
 ## Read first, in this order
 
@@ -65,7 +65,7 @@ a record says which of the two is meant.
   `engine/src/`. It imports nothing outside itself.
 - **Folder budget.** `engine/src/`, `engine/test/`, `phone/src/`, `phone/test/`. A new
   top-level folder, or a new folder under `engine/`, is a decision in the task that needs
-  it. `server/` and `stats/` are named in the spec and are not phase 1.
+  it. `server/` and `stats/` are named in the spec; task `20` makes them.
 - **No new dependency without a row in the spec's stack table** (`docs/SPEC.md`,
   *Stack*), in the same commit. The engine needs nothing installed to run and stays that
   way; the type-checker and Node's type definitions are development dependencies.
@@ -88,5 +88,5 @@ a record says which of the two is meant.
   again: Claude's session runs on the same Mac. The developer builds and installs the
   phone app, runs it on the phone, and says whether it works. Nothing is called working
   on the phone until the developer has run it there.
-- **The final run** that closes phase 1 is the developer's: three full games scored on the
+- **The final run** that closes phase 1's phone track is the developer's: three full games scored on the
   phone, a report after each (`tasks/11-final-run.md`).
