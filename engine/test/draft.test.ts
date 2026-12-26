@@ -12,8 +12,8 @@ import { auto, double, gameOf, idAt, loaded, out, pitch, read, single, to, tripl
 test('an empty draft is the sealed board with the batter at the plate', () => {
   const draft = read(gameOf(double));
   assert.deepEqual(draft.chips, [
-    { chip: 2, player: 'a1', at: 2, auto: false, from: null },
-    { chip: 0, player: 'a2', at: 0, auto: false, from: null },
+    { chip: 2, player: 'a1', at: 2, auto: false, from: null, scored: false },
+    { chip: 0, player: 'a2', at: 0, auto: false, from: null, scored: false },
   ]);
   assert.deepEqual([draft.outs, draft.count, draft.prompt], [0, { balls: 0, strikes: 0 }, 'next-batter']);
 });
@@ -305,7 +305,7 @@ test('a runner put back leaves a draft that says who is in the way', () => {
   const back = read(gameOf(single), to(0, 1), to(1, 1));
   assert.match(sealIssues(gameOf(single), back.entries)[0].message, /the batter and the runner from first are both on first/);
   assert.deepEqual(back.chips.map(({ auto, from }) => [auto, from]), [[false, null], [false, null]]);
-  assert.deepEqual(read(gameOf(single), to(0, 1)).chips[0], { chip: 1, player: 'a1', at: 2, auto: true, from: 1 });
+  assert.deepEqual(read(gameOf(single), to(0, 1)).chips[0], { chip: 1, player: 'a1', at: 2, auto: true, from: 1, scored: false });
   // The batter going on takes him along again.
   assert.deepEqual(read(gameOf(single), to(0, 1), to(1, 1), to(0, 2)).at, { 0: 2, 1: 3 });
 });
@@ -336,7 +336,7 @@ test('a runner is never offered the base he stands on', () => {
   // The batter to first and on to second, the runner from first out between: the runner on
   // third did not have to go again.
   const settled = read(gameOf(double, walk()), to(0, 1), out(1), to(0, 2));
-  assert.deepEqual(settled.chips[0], { chip: 2, player: 'a1', at: 3, auto: true, from: null });
+  assert.deepEqual(settled.chips[0], { chip: 2, player: 'a1', at: 3, auto: true, from: null, scored: false });
   const twice = read(gameOf(single), to(0, 1), to(0, 2));
   assert.deepEqual([twice.at, twice.chips[0].from], [{ 0: 2, 1: 3 }, 2]);
 });
@@ -365,4 +365,45 @@ test('who is ahead of one put back goes by where they stood, not by where they s
   assert.deepEqual(chips(to(1, 3), to(0, 2), to(1, 3)), { 0: 2, 1: 3, 2: 3 }, 'no one is sent home by it');
   assert.deepEqual(chips(to(1, 3), to(0, 2), to(2, 2)), { 0: 2, 1: 3, 2: 2 }, 'he went only because the other was coming');
   assert.deepEqual(chips(to(1, 3), to(0, 3), to(1, 3)), { 0: 3, 1: 3, 2: 4 }, 'the batter on third sends him in either way');
+});
+
+test('the draft says what the play comes to, and the score with its runs', () => {
+  const full = gameOf(walk());
+  const before = foldLog(full, emptyGame()).state;
+  const still = read(full);
+  assert.deepEqual([still.play, still.score], [{ batter: namedBatter(before), result: null, outs: 0, batterOut: false, scored: [] }, before.score]);
+  const loadedNow = gameOf(walk(), walk(auto(1, 2)), walk(auto(1, 2), auto(2, 3)));
+  const forced = read(loadedNow, to(0, 1));
+  assert.deepEqual(forced.play, { batter: 'a4', result: 'single', outs: 0, batterOut: false, scored: ['a1'] });
+  assert.deepEqual(forced.score, { away: 1, home: 0 });
+  assert.deepEqual(forced.chips.filter(chip => chip.scored).map(chip => chip.player), ['a1']);
+  // Put out at the plate he is not in, and the score is as it was.
+  const thrown = read(loadedNow, to(0, 1), out(3));
+  assert.deepEqual([thrown.play.outs, thrown.play.scored, thrown.score.away], [1, [], 0]);
+  assert.ok(thrown.chips.every(chip => !chip.scored));
+});
+
+test('a run stolen before the last pitch is part of what the play comes to', () => {
+  const third = gameOf(triple);
+  const { play, score, chips } = read(third, pitch('b'), to(3, 4), pitch('css'));
+  assert.deepEqual([play, score.away], [{ batter: 'a2', result: 'strikeout', outs: 1, batterOut: true, scored: ['a1'] }, 1]);
+  assert.ok(chips.find(chip => chip.player === 'a1')?.scored);
+});
+
+test('a run that does not count is not said to be in', () => {
+  const twoOut = gameOf(pa('sss'), pa('sss'), walk(), walk(auto(1, 2)), walk(auto(1, 2), auto(2, 3)));
+  const { play, score, chips } = read(twoOut, to(0, 1), out(1));
+  assert.deepEqual([play.outs, play.scored, score.away], [1, [], 0]);
+  const home = chips.find(chip => chip.at === 4);
+  assert.deepEqual([home?.player, home?.scored], ['a3', false]);
+});
+
+test('the one out of a strikeout is the batter\'s only when he is out', () => {
+  const on = gameOf(walk());
+  const is = (...taps: Parameters<typeof read>[1][]) => { const { outs, batterOut, result } = read(on, ...taps).play; return [result, outs, batterOut]; };
+  assert.deepEqual(is(pitch('sss')), ['strikeout', 1, true]);
+  assert.deepEqual(is(pitch('sss'), to(0, 1), out(1)), ['strikeout', 1, false]);
+  assert.deepEqual(is(pitch('s'), out(1), pitch('ss'), to(0, 1)), ['strikeout', 1, false]);
+  assert.deepEqual(is(pitch('sss'), out(1)), ['strikeout', 2, true]);
+  assert.deepEqual(is(to(0, 1), out(0)), ['single', 1, false], 'a single, and out going on');
 });

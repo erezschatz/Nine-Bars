@@ -15,7 +15,7 @@ Left here by the review of task `08`: "reopen" needs the taps of the last play, 
 - [x] On launch, an unfinished game is restored by folding its saved entries and its saved draft
 - [x] Creating a player or a team looks it up first; a new name close to an existing one asks whether it is the same, and never merges by itself
 - [x] A game records its own date, entered by the scorer, apart from the time it was scored
-- [ ] The developer kills the app in the middle of a plate appearance on their phone, opens it again, and sees the same count, bases and draft
+- [x] The developer kills the app in the middle of a plate appearance on their phone, opens it again, and sees the same count, bases and draft
 
 The box on players and teams: for a team it is what the app does; for a player it is what the store does, tested, and the panel that asks the scorer is task `10`'s, which makes the first player.
 
@@ -295,5 +295,6 @@ A game is kept on the phone as it is scored, and opened again as it stood.
 - **Docs.** Spec: the stack table, §3, §3.3, §6.1, §6.8 (new) and §7. The contexts of tasks `10` and `24` have what is left to them.
 - **Not built:** choosing from the teams already kept, deleting a game, changing a game's date or teams once it is started. None was asked for.
 - **Runs, by the agent on the Mac.** `pnpm test`: 257 pass, 0 fail. On an Android 17 emulator: with no date "start" said what was missing; a game was started, the app killed at 2-1 with a runner who had just stolen second, and opened again at the same count, bases and draft; killed again with the last play open and half corrected, it opened with the correction, and "cancel" and undo worked on from there; "back" led to the list, with the game in it. After the first round, with a throwaway build whose database was made to fail: a tap that could not be saved was said to be so, "games" did not leave the board, and once saving worked again it did, with the tap kept; and with the game touched last made unreadable the app opened on the list, that game said why it does not open, and the other one opened. After the second round, with such a build again: after a failed save, "games" with the offer up, and "back" with a refusal up, both kept the board and said that the game was not saved. After the third round, once more: "not saved" stood at the top through an offer and a refusal, and gave way to "games" with the next tap that was saved. After the fifth round, with a build whose store would not open twice: the app said so, and the third try opened the game as it stood. After the sixth: two taps on "start" at once made one game.
+- **On the phone, by the developer, 2026-12-26.** The app killed in the middle of a plate appearance and opened again, in the same run as task `08`'s two innings: it works.
 
 Reviewed by: seven read-only subagents of the session that did the work, one after another, each given `docs/reviewer.md`, the staged diff and this file, and seven design readers, each given the staged diff and the *Context* above; none had seen the work. The seventh of each read the source as it is committed and found nothing that breaks.

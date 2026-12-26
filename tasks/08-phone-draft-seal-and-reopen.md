@@ -14,7 +14,7 @@ Left here by the review of task `07`: a third out made while two other runners s
 - [x] Undo inside the draft takes back the last gesture; tapping an outlined chip offers to undo that automatic advance, and the force chain is run again
 - [x] Sealing writes the play to the log, and the next batter derived by the fold comes to the plate
 - [x] "Reopen" pulls the play just sealed back into the draft with one tap, and sealing again replaces it
-- [ ] The developer scores two full innings on their phone, reopens one play and rolls back one automatic advance, and sees the state right after each
+- [x] The developer scores two full innings on their phone, reopens one play and rolls back one automatic advance, and sees the state right after each
 
 ## Decisions
 
@@ -229,6 +229,6 @@ The scorer can open the play just sealed again with one tap and put back a runne
 - **Docs.** `docs/SPEC.md` §3.3, §3.4, §4.6, §5.1, §6.1 and §6.3.
 - **Tests.** `engine/test/draft.test.ts` (a runner put back), `engine/test/seal.test.ts` (after the third out), `phone/test/game.test.ts` (reopen), and `phone/test/crowding.test.ts` now also puts runners back.
 - **Runs, by the agent on the Mac.** `pnpm test`: 235 pass, 0 fail. On an Android 17 emulator: with nothing sealed "reopen" said so; after a walk and a single, a tap on the runner offered to put him back on first, and doing so stood both there; the seal was refused with one line, and undo sent him on again. With the next batter at 1-1 the single was opened again, the runner sent to third and the play sealed, and the count was 1-1 still; opened once more and cancelled, the board was as before. After the first round: with an outlined runner tapped, a refused seal showed its reason in place of the offer, and tapping him again brought the offer back; two runners put back one after the other both stayed; and undo in a reopened play whose first pitch had sealed the one before went down to 0-0. After the second round: with the bases loaded, the batter on first and then second and the runner from first put back on second, the run stayed in; and after a refusal one tap on the chosen runner brought the offer back. After the third round: a correction cancelled by mistake came back with undo, and where a half ended on the bases with taps left out, the line said so. After the fourth round: with the next batter's play short of its out, a pitch sealed the reopened play, was not counted, and the line said to tap again. After the fifth round: a runner sent past another and then put back left the other where he was, and the seal was refused with the two on third. The buttons and the offer fit a screen 360dp wide.
-- **Not run.** The developer's two innings on the phone, the last box.
+- **On the phone, by the developer, 2026-12-26.** Two innings, a play reopened and a runner put back, on the build with task `09` in it: all as it should be.
 
 Reviewed by: six read-only subagents of the session that did the work, one after another, each given `docs/reviewer.md`, the staged diff and this file, and six design readers, each given the staged diff and the *Context* above; none had seen the work. The sixth of each read the source as it is committed and found nothing that breaks.

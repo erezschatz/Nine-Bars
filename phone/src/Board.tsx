@@ -25,6 +25,8 @@ interface BoardProps {
   onTarget: (target: Target) => void; // a base or OUT, tapped
   onDrop: (target: Target, chip: Runner) => boolean; // whether it is taken
   onCallUp: () => boolean; // the batter on deck, tapped or dragged to the plate; whether he comes
+  onFromDeck: (target: Target) => boolean; // the same one dragged to a base or OUT; whether he goes
+  score: { team: string; runs: number }[]; // the visitors first
 }
 
 export function Board(props: BoardProps) {
@@ -37,7 +39,7 @@ export function Board(props: BoardProps) {
   );
 }
 
-function Diamond({ chips, selected, onSelect, onTarget, onDrop, onCallUp, field }: BoardProps & { field: Field }) {
+function Diamond({ chips, selected, onSelect, onTarget, onDrop, onCallUp, onFromDeck, score, field }: BoardProps & { field: Field }) {
   const styles = sheets[useLook()];
   // The chips drawn now, those drawn before them, and those on their way off the board.
   const [drawn, setDrawn] = useState<Drawn>({ now: chips, before: [], leaving: [] });
@@ -71,6 +73,14 @@ function Diamond({ chips, selected, onSelect, onTarget, onDrop, onCallUp, field 
   return (
     <>
       <Lines field={field} />
+      <View pointerEvents="none" style={[styles.score, { width: field.score.width, height: field.score.height, left: field.score.left, top: field.score.top }]}>
+        {score.map(({ team, runs }, i) => (
+          <View key={i} accessible accessibilityLabel={`${team} ${runs}`} style={styles.scoreLine}>
+            <Text style={styles.runs}>{runs}</Text>
+            <Text style={styles.team} numberOfLines={1}>{team}</Text>
+          </View>
+        ))}
+      </View>
       {([1, 2, 3, 4] as const).map(base => (
         <Pressable
           key={base}
@@ -100,8 +110,8 @@ function Diamond({ chips, selected, onSelect, onTarget, onDrop, onCallUp, field 
             onTap={() => (chip.chip === null ? onCallUp() : onSelect(chip.chip))}
             onDrop={point => {
               const target = dropAt(field, point, spot);
-              // From the deck he can only come to the plate.
-              if (chip.chip === null) return target === 4 && onCallUp();
+              // From the deck home is the plate: he comes up, and has not hit a home run.
+              if (chip.chip === null) return target === 4 ? onCallUp() : target !== null && onFromDeck(target);
               // Let go on its own base it is confirmed there, and goes back beside it.
               return target !== null && onDrop(target, chip.chip) && target !== chip.at;
             }}
@@ -129,5 +139,9 @@ const sheets = inBothLooks(colors => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   deck: { position: 'absolute', width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: colors.line },
+  score: { position: 'absolute' },
+  scoreLine: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  runs: { minWidth: 24, fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  team: { flex: 1, fontSize: 16, color: colors.text },
   outText: { fontSize: 16, fontWeight: '700', color: colors.accent },
 }));

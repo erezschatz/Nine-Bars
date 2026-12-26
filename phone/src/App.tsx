@@ -13,11 +13,15 @@ import type { Store } from './store.ts';
 import { useLook } from './useLook.ts';
 
 interface Opened {
+  teams: { away: string; home: string };
   game: Game;
   keeper: Keeper;
 }
 
-const openedFrom = (store: Store, id: string): Opened => ({ game: store.open(id), keeper: new Keeper(game => store.save(id, game)) });
+function openedFrom(store: Store, id: string): Opened {
+  const { away, home } = store.games().find(game => game.id === id)!;
+  return { teams: { away, home }, game: store.open(id), keeper: new Keeper(game => store.save(id, game)) };
+}
 
 // The game touched last is gone on with at once, as it stood, unless it is over (docs/SPEC.md
 // §6.8). An older one is in the list.
@@ -48,7 +52,7 @@ export function App() {
   if ('why' in launched) return <NoStore why={launched.why} onAgain={() => setLaunched(launch())} />;
   const { store, opened } = launched;
   if (opened === null) return <Games store={store} onOpen={id => setLaunched({ store, opened: openedFrom(store, id) })} />;
-  return <Scorer opened={opened.game} keeper={opened.keeper} onLeave={() => setLaunched({ store, opened: null })} />;
+  return <Scorer opened={opened.game} teams={opened.teams} keeper={opened.keeper} onLeave={() => setLaunched({ store, opened: null })} />;
 }
 
 function NoStore({ why, onAgain }: { why: string; onAgain: () => void }) {

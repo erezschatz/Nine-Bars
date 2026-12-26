@@ -1106,3 +1106,28 @@ Source: [tasks/21-stats-page-the-team-table.md](../tasks/21-stats-page-the-team-
 Supersedes: D8
 
 Source: [tasks/20-server-the-skeleton.md](../tasks/20-server-the-skeleton.md)
+
+## D133 · 2026-12-26 · The batter on deck can be dragged straight into play
+
+**Decision** — The batter who comes up next is a chip in a circle at the lower left of the board from the start of the at-bat, and goes to the plate at the seal. The engine says who he is (`onDeck` in `readDraft`). Tapping him, or dragging him to the plate, seals as "next batter" does. Dragging him to a base or to `OUT` seals the play and makes the move his, taken back by one undo; home is always the plate, so a home run on the first pitch is not made this way.
+**Rejected** — Leaving the plate empty with no one in sight until the seal. Bringing him to the plate as soon as the play looks over. Only "next batter" before a move, as it was. Selecting him with a tap and then tapping the base: a tap on him already brings him up, and the base after it is his. A word beside the circle.
+**Why** — The developer asked for the drag on 2026-12-26. A pitch already seals and goes to the next batter in one tap, and a first pitch put in play was the one case that took a tap more. The rest is as D114 had it: whether the play is over only the scorer knows, so he does not come up by himself.
+Supersedes: D114
+
+Source: [tasks/09a-phone-what-just-happened.md](../tasks/09a-phone-what-just-happened.md)
+
+## D134 · 2026-12-26 · A run the machine brought in stays by the plate, and is said to be in
+
+**Decision** — The chip still waits outlined beside the plate until the seal, with "in" beside it while the run counts.
+**Rejected** — Taking the chip off the board at once, as for a runner the scorer sends home. Asking the scorer to confirm the run.
+**Why** — A runner forced home can be thrown out at the plate, and the scorer has to have a chip to put out. The developer could not tell that nothing was left to do, so that is what is shown. The agent proposed it, and the developer chose it.
+
+Source: [tasks/09a-phone-what-just-happened.md](../tasks/09a-phone-what-just-happened.md)
+
+## D135 · 2026-12-26 · The score stands in the board's corner, not in the strip
+
+**Decision** — The two teams and their runs are at the top left of the board, the visitors first, with the runs of the play still open.
+**Rejected** — The score in the strip at the top, as two numbers. The score of the sealed plays only.
+**Why** — "3-2" beside the count reads as a count. The strip's outs already are those of the open play, and a score that lagged behind them would leave the scorer wondering again whether the run is in. The agent's choice; the design run may move it.
+
+Source: [tasks/09a-phone-what-just-happened.md](../tasks/09a-phone-what-just-happened.md)

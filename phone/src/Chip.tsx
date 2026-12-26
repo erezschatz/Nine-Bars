@@ -90,12 +90,13 @@ export function Chip(props: {
       pointerEvents={leaves ? 'none' : 'auto'}
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`${chip.at === 'DECK' ? 'on deck' : 'chip'} ${chip.label}`}
+      accessibilityLabel={`${chip.at === 'DECK' ? 'on deck' : 'chip'} ${chip.label}${chip.scored ? ' scored' : ''}`}
       style={[styles.touch, { opacity, transform: position.getTranslateTransform() }]}
     >
       <View style={[styles.chip, chip.auto && styles.auto, selected && styles.selected]}>
         <Text style={[styles.label, chip.auto && styles.autoLabel]}>{chip.label}</Text>
       </View>
+      {chip.scored && <Text style={styles.scored}>in</Text>}
     </Animated.View>
   );
 }
@@ -122,5 +123,6 @@ const sheets = inBothLooks(colors => StyleSheet.create({
   // The ring goes round the chip, not over it: it is seen against the board.
   selected: { width: 48, height: 48, borderRadius: 24, borderColor: colors.accent, borderWidth: 4 },
   label: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  scored: { position: 'absolute', left: TOUCH - 4, fontSize: 16, fontWeight: '700', color: colors.accent },
   autoLabel: { color: colors.chip },
 }));

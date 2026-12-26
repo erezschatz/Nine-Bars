@@ -8,17 +8,25 @@ import * as Haptics from 'expo-haptics';
 import type { Gesture } from '../../engine/src/draft.ts';
 import type { Runner } from '../../engine/src/entries.ts';
 import { Board } from './Board.tsx';
-import { gesture, homeCallsUp, pitchRefusal, reopen, seal, undo, viewOf, type BoardView, type Game } from './game.ts';
+import { fromDeck, gesture, homeCallsUp, pitchRefusal, reopen, seal, undo, viewOf, type Game } from './game.ts';
 import type { Keeper } from './keeper.ts';
 import { Key, Keypad } from './Keypad.tsx';
 import { inBothLooks } from './look.ts';
 import { CASCADE_MS, feltFor } from './motion.ts';
 import { useLook } from './useLook.ts';
+import { noteOf } from './words.ts';
 
 const BASES = { 1: 'first', 2: 'second', 3: 'third' };
 const PROMPTS = { 'next-batter': 'next batter', 'end-inning': 'end inning', 'end-game': 'end game' };
 
-export function Scorer({ opened, keeper, onLeave }: { opened: Game; keeper: Keeper; onLeave: () => void }) {
+interface ScorerProps {
+  opened: Game;
+  teams: { away: string; home: string };
+  keeper: Keeper;
+  onLeave: () => void;
+}
+
+export function Scorer({ opened, teams, keeper, onLeave }: ScorerProps) {
   useKeepAwake();
   const look = useLook();
   const styles = sheets[look];
@@ -80,9 +88,13 @@ export function Scorer({ opened, keeper, onLeave }: { opened: Game; keeper: Keep
       if (made.kind === 'pitch') setSaid(pitchRefusal(before));
       return false;
     }
-    feel(feltFor(viewOf(before).chips, viewOf(next).chips));
-    show(next);
+    played(next);
     return true;
+  }
+
+  function played(next: Game) {
+    feel(feltFor(viewOf(current.current).chips, viewOf(next).chips));
+    show(next);
   }
 
   function sendTo(target: 1 | 2 | 3 | 4 | 'OUT', chip: Runner): boolean {
@@ -122,9 +134,18 @@ export function Scorer({ opened, keeper, onLeave }: { opened: Game; keeper: Keep
     return came;
   }
 
-  const batter = view.chips.find(chip => chip.chip === 0);
+  function bringIn(target: 1 | 2 | 3 | 4 | 'OUT'): boolean {
+    const { game: next, refusal } = fromDeck(current.current, target);
+    if (next === current.current) {
+      setSaid(refusal);
+      return false;
+    }
+    played(next);
+    return true;
+  }
+
   const notSaved = unsaved && `not saved yet; it is tried again with the next tap (${unsaved})`;
-  const note = said ?? notSaved ?? noteOf(game, view, batter?.label);
+  const note = said ?? notSaved ?? noteOf(game, view);
   const { balls, strikes } = view.count;
   // A runner the machine moved, once tapped, can be put back (§6.3).
   const moved = view.chips.find(chip => chip.auto && chip.chip === selected);
@@ -144,6 +165,8 @@ export function Scorer({ opened, keeper, onLeave }: { opened: Game; keeper: Keep
         onTarget={tapTarget}
         onDrop={sendTo}
         onCallUp={callUp}
+        onFromDeck={bringIn}
+        score={[{ team: teams.away, runs: view.score.away }, { team: teams.home, runs: view.score.home }]}
       />
       {moved?.from && said === null ? (
         <Pressable accessibilityRole="button" hitSlop={6} style={styles.offer} onPress={() => sendTo(moved.from!, moved.chip!)}>
@@ -158,13 +181,6 @@ export function Scorer({ opened, keeper, onLeave }: { opened: Game; keeper: Keep
       <Keypad onPitch={outcome => make({ kind: 'pitch', outcome })} />
     </View>
   );
-}
-
-function noteOf(game: Game, view: BoardView, batter?: string): string {
-  if (game.lost > 0) return 'what was tapped after that play no longer fits it, and has to be tapped again';
-  if (view.batterStays) return `${batter} is still at bat, and leads off next time`;
-  if (game.reopened !== null) return `${batter}'s play is open again`;
-  return '';
 }
 
 // Felt when the chips have landed.

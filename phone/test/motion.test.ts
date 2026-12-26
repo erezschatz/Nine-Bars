@@ -6,7 +6,7 @@ import type { BoardChip } from '../src/game.ts';
 import { CASCADE_MS, cascade, dropAt, feltFor, fieldOf, movedChips, pathOf, spotOf, spotsOf } from '../src/motion.ts';
 
 const field = fieldOf(412, 460);
-const chip = (key: string, at: BoardChip['at'], auto = false): BoardChip => ({ key, label: key, chip: 0, player: key, at, auto, from: null });
+const chip = (key: string, at: BoardChip['at'], auto = false): BoardChip => ({ key, label: key, chip: 0, player: key, at, auto, from: null, scored: false });
 
 test('a cascade goes one after another and is over in 300ms', () => {
   for (const moving of [1, 2, 3, 4]) {
@@ -89,6 +89,13 @@ test('no chip, base, OUT or the deck covers another, on a small phone too', () =
     points.forEach((a, i) => points.slice(i + 1).forEach(b => {
       assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 40, `${JSON.stringify([a, b])} at ${width}x${height}`);
     }));
+    // The score, with every place a chip may stand in: three on a base is the most there can be.
+    const { score } = small;
+    const stands = ([0, 1, 2, 3, 4] as const).flatMap(at => [0, 1, 2].map(place => spotOf(small, at, place)));
+    for (const { x, y } of [...points, ...stands]) {
+      const far = Math.hypot(Math.max(0, x - score.left - score.width), Math.max(0, y - score.top - score.height));
+      assert.ok(far >= 20, `${x},${y} on the score at ${width}x${height}`);
+    }
     for (const { x, y } of points) assert.ok(x >= 20 && y >= 20 && x <= width - 20 && y <= height - 20, `${x},${y} off ${width}x${height}`);
   }
 });

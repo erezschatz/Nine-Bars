@@ -15,8 +15,9 @@ what is not in scope are set by decisions. All of it is compiled from `tasks/` a
 - [05-a-real-game-through-the-engine](../tasks/05-a-real-game-through-the-engine.md) — A real game through the engine · done
 - [06-choose-the-phone-framework](../tasks/06-choose-the-phone-framework.md) — Choose the phone framework · done
 - [07-phone-the-board-and-the-keypad](../tasks/07-phone-the-board-and-the-keypad.md) — Phone: the board and the keypad · done
-- [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen · recorded, 1 box open
-- [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store · recorded, 1 box open
+- [08-phone-draft-seal-and-reopen](../tasks/08-phone-draft-seal-and-reopen.md) — Phone: draft, seal and reopen · done
+- [09-phone-the-store](../tasks/09-phone-the-store.md) — Phone: the store · done
+- [09a-phone-what-just-happened](../tasks/09a-phone-what-just-happened.md) — Phone: what just happened · done
 - [10-phone-lineups-substitutions-and-notation](../tasks/10-phone-lineups-substitutions-and-notation.md) — Phone: lineups, substitutions and notation
 - [10a-phone-the-design-run](../tasks/10a-phone-the-design-run.md) — Phone: the design run
 - [11-final-run](../tasks/11-final-run.md) — Final run

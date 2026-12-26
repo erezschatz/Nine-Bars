@@ -5,6 +5,7 @@
 // each time, and never stored.
 
 import { countEnds, countOf, type Count, type PitchOutcome } from './count.ts';
+import { deriveResult, type PlateAppearanceResult } from './derive.ts';
 import type { Advance, AdvanceCause, BaserunningEvent, EventId, GameEvent, PlateAppearanceEvent, PlayerId, Runner } from './entries.ts';
 import { applyEvent, emptyGame, foldLog, lastSeq } from './fold.ts';
 import { forceChain, type Bases } from './force.ts';
@@ -23,6 +24,16 @@ export interface DraftChip {
   at: 0 | 1 | 2 | 3 | 4 | 'OUT';
   auto: boolean; // the force chain moved it last, and the scorer has not confirmed it
   from: 1 | 2 | 3 | null; // for such a chip, the base it left and can be sent back to
+  scored: boolean; // his run is in, and counts
+}
+
+// What the draft comes to, as it stands.
+export interface PlayRead {
+  batter: PlayerId | null;
+  result: PlateAppearanceResult | null; // null while his turn has none
+  outs: number; // the outs made in it
+  batterOut: boolean; // one of them is the result's own: he struck out, or was put out, and is not on a base
+  scored: (PlayerId | null)[]; // who scored each run that counts
 }
 
 export interface DraftRead {
@@ -30,6 +41,8 @@ export interface DraftRead {
   chips: DraftChip[]; // every chip of the draft, those out or home included; lead runner first
   half: HalfInning; // the half being played, also once its third out is made
   outs: number; // 0–3
+  score: GameState['score']; // with the draft's runs
+  play: PlayRead;
   count: Count; // of the pitches entered, also once they have ended the plate appearance
   prompt: GameState['prompt'];
   batterStays: boolean; // the half ended on the bases, and another follows: the batter leads off his side's next one (§4.5)
@@ -52,7 +65,7 @@ export function addGesture(sealed: GameEvent[], gestures: Gesture[], gesture: Ge
   return reading.take(gesture) ? [...gestures, gesture] : gestures;
 }
 
-interface Piece extends Omit<DraftChip, 'from'> {
+interface Piece extends Omit<DraftChip, 'from' | 'scored'> {
   runner: Runner; // the base it held when the entry being read began, as an advance names it
   settled: DraftChip['at']; // where he stands if the chain's last word on him is taken back
   autoThere: boolean; // whether an earlier landing had sent him there
@@ -70,6 +83,7 @@ class Reading {
   private readonly idAt: (seq: number) => EventId;
   private readonly pieces: Piece[] = [];
   private readonly baserunning: BaserunningEvent[] = [];
+  private readonly ranHome: (PlayerId | null)[] = []; // who scored in those
   private readonly pitches: PlateAppearanceEvent['pitches'] = [];
   private landings = 0; // of the batter's chip
   private moves: Move[] = []; // since the last pitch, or since the plate appearance ended
@@ -99,12 +113,15 @@ class Reading {
   result(): DraftRead {
     const entries: GameEvent[] = [...this.baserunning];
     let state = this.state;
+    const scored = [...this.ranHome];
+    let result: PlayRead['result'] = null;
     let outs = this.before.outs + this.baserunning.reduce((sum, entry) => sum + outsOf(entry.advances), 0);
     const fold = (entry: GameEvent) => {
       const applied = applyEvent(state, entry);
       entries.push(entry);
       state = applied.state;
       outs += applied.outs;
+      scored.push(...applied.scored);
     };
     // Runners who moved while the batter is still up make a baserunning entry; once he
     // has moved, or the count has ended his turn, they moved on his play.
@@ -114,13 +131,21 @@ class Reading {
     const discarded = !ended && state.prompt !== 'next-batter' && entries.length > 0;
     if (!discarded && this.before.prompt !== 'end-game') {
       const seq = this.seq + entries.length + 1;
-      fold({ kind: 'PA', id: this.idAt(seq), seq, pitches: [...this.pitches], advances: ended ? this.advances() : [] });
+      const turn: PlateAppearanceEvent = { kind: 'PA', id: this.idAt(seq), seq, pitches: [...this.pitches], advances: ended ? this.advances() : [] };
+      fold(turn);
+      result = deriveResult(turn);
     }
     return {
       entries,
-      chips: this.pieces.map(({ chip, player, at, auto, settled }) => ({ chip, player, at, auto, from: auto && settled !== at ? settled as 1 | 2 | 3 : null })),
+      chips: this.pieces.map(({ chip, player, at, auto, settled }) => ({
+        chip, player, at, auto,
+        from: auto && settled !== at ? settled as 1 | 2 | 3 : null,
+        scored: at === 4 && scored.includes(player),
+      })),
       half: this.before.half,
       outs,
+      score: state.score,
+      play: { batter: this.batter?.player ?? null, result, outs: outs - this.before.outs, batterOut: (result === 'out' || result === 'strikeout') && this.batter.at === 'OUT', scored },
       count: countOf(this.pitches),
       prompt: state.prompt,
       batterStays: discarded && state.prompt === 'end-inning',
@@ -143,12 +168,13 @@ class Reading {
     if (this.appearanceEnded()) return false;
     if (this.moves.length > 0) {
       const entry = this.baserunningEntry();
-      const { state, issues } = applyEvent(this.state, entry);
+      const { state, issues, scored } = applyEvent(this.state, entry);
       if (state.prompt !== 'next-batter') return false; // the half is over: no one is up
       // Two runners on one base, or one past another: the pitch would close an entry no
       // seal takes, so it waits until the scorer has sorted them out.
       if (issues.length > 0) return false;
       this.baserunning.push(entry);
+      this.ranHome.push(...scored);
       this.state = state;
       this.moves = [];
       for (const piece of this.pieces) {

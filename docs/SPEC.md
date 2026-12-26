@@ -333,6 +333,7 @@ This matches how scoring happens: the scorer knows the batter pulled into second
 A real baseball moment, not a UI invention:
 
 - **"Next batter" pulled** ⇒ the draft is sealed into the log. Tapping the batter on deck, or dragging him to the plate, is the same.
+- **The batter on deck dragged to a base or to `OUT`** ⇒ the same, and the move is his, as a pitch would be: the first pitch to him was put in play. Undo takes back both at once. A play that cannot stand is not sealed by it, and while another is still at bat he does not go; the line above the buttons says so. In a reopened play he goes with what was tapped for him since (§3.3); when that has taken him from the plate already, ended the half on the bases, or was left out, the play is sealed and he is not moved again.
 - **A pitch after the play is over** ⇒ the same, and the pitch is the next batter's first: no one throws to a batter whose turn has ended. It opens the next half in the same way after a third out. A play that cannot stand is not sealed by it, and the line above the buttons says why. After the last play of the game it does nothing. The button is needed only when something other than a pitch comes first.
 - The window between *batter landed* and *next batter pulled*, or the next pitch, matters: it is where a trail runner goes first-to-third, scores, or is thrown out on the throw. §6.4 protects it physically.
 - When the fold reports the half is over, the prompt becomes **"end inning"**. Same mechanic, different label.
@@ -359,7 +360,7 @@ type Gesture =
   | { kind: 'move'; chip: Runner; to: 1 | 2 | 3 | 4 }
   | { kind: 'out'; chip: Runner };
 
-readDraft(sealed, gestures, idAt)        // the entries a seal would add, the chips, the outs, the count, the prompt, who is on deck
+readDraft(sealed, gestures, idAt)        // the entries a seal would add, the chips, the outs, the count, the score with its runs, what the play comes to, the prompt, who is on deck
 addGesture(sealed, gestures, gesture)    // the draft with it, or the same draft when it has nothing to act on
 ```
 
@@ -615,6 +616,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 │ inning·outs·count games │  status strip — glanceable; only "games" is tapped (§6.8)
 ├─────────────────────────┤
 │                         │
+│ score                   │  each side's runs, in the corner no chip stands in
 │        DIAMOND          │  ~55% — chips, always the same board
 │ (27)             (OUT)  │  the batter on deck; where a chip is put out
 ├─────────────────────────┤
@@ -624,6 +626,10 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 │ [        ball        ]  │  ~30% — keypad, in the thumb arc
 └─────────────────────────┘
 ```
+
+The score is on the board and not in the strip, where it would read as a count. It has the runs of the play still open, as the strip has its outs.
+
+The line above the buttons says what the play comes to as it stands ("8 single, 12 scored"), and after the seal what the last one was, until something comes of the next. A refusal, an offer to put a runner back, and what is said of a play open again come before it. The words are in `phone/src/words.ts`; the result, the outs and the runs are the engine's.
 
 `ball` is the most-pressed key and gets a full-width bar at the bottom of the reach arc. A foul cannot be the third strike; the keypad does not know that, the fold does. Most plate appearances need **zero** taps beyond pitches.
 
@@ -638,7 +644,7 @@ Three elements on the surface: **pitch keypad**, **persistent diamond**, **chip-
 
 ### 6.3 Provisional rendering
 
-Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback, in the line above the buttons ("put 12 back on first"), until a seal or a pitch is refused and the line says why; moving the chip to that base does the same. A run the machine brought in waits beside the plate, outlined, until the seal; one the scorer brought in leaves at once. The batter who walks is filled: the count put him there, and no runner's advance is his.
+Advances with `origin: 'auto'` render outlined, not filled, until the play seals. Tapping one offers rollback, in the line above the buttons ("put 12 back on first"), until a seal or a pitch is refused and the line says why; moving the chip to that base does the same. A run the machine brought in waits beside the plate, outlined, until the seal, so that he can still be put out there; nothing has to be done with him, and "in" stands beside his chip while his run counts. One the scorer brought in leaves at once. The batter who walks is filled: the count put him there, and no runner's advance is his.
 
 ### 6.3a Motion
 
@@ -654,7 +660,7 @@ Motion never blocks input: a tap during a cascade is taken, and the board ends i
 
 - **"Next batter" sits outside the thumb arc**, above the keypad. It requires a deliberate reach. A pitch seals a finished play too (§3.2), and the keypad is in the arc: a pitch tapped by mistake after ball four is taken back, with its seal, by one undo.
 - Undo sits beside it, equally reachable.
-- **The next batter is on the board all the while**, on deck: a chip in a circle at the lower left. When the play is over the plate is empty and he waits, since the runners may still move; at the seal he goes to the plate. Once the half is over it is the other side's batter who waits there. When the play ends the game no one does.
+- **The next batter is on the board all the while**, on deck: a chip in a circle at the lower left. When the play is over the plate is empty and he waits, since the runners may still move; at the seal he goes to the plate, or straight to where he was dragged (§3.2). Once the half is over it is the other side's batter who waits there. When the play ends the game no one does.
 
 ### 6.5 Notation
 

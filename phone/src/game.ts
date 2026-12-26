@@ -2,9 +2,9 @@
 // answer here is the engine's; this file only holds the two lists and asks. Each tap makes
 // a new game that remembers the one before it, so undo takes back one tap, whatever it did.
 
-import { addGesture, readDraft, type DraftChip, type DraftRead, type Gesture } from '../../engine/src/draft.ts';
+import { addGesture, readDraft, type DraftChip, type DraftRead, type Gesture, type PlayRead } from '../../engine/src/draft.ts';
 import type { GameEvent, PlayerId, Runner } from '../../engine/src/entries.ts';
-import { emptyGame, foldLog, sealIssues } from '../../engine/src/fold.ts';
+import { emptyGame, foldLog, sealIssues, type GameState } from '../../engine/src/fold.ts';
 import { newId } from './ids.ts';
 
 // The play being entered, and the log it is entered on.
@@ -32,7 +32,14 @@ export interface BoardChip extends Omit<DraftChip, 'chip' | 'at'> {
   label: string; // his shirt number
 }
 
-export interface BoardView extends Omit<DraftRead, 'chips' | 'onDeck'> {
+// What a play came to, its players by their shirt numbers.
+export interface PlayView extends Omit<PlayRead, 'batter' | 'scored'> {
+  batter: string;
+  scored: string[];
+}
+
+export interface BoardView extends Omit<DraftRead, 'chips' | 'onDeck' | 'play'> {
+  play: PlayView;
   chips: BoardChip[]; // the play's, and last the batter on deck
   over: boolean; // the game's last play is sealed
 }
@@ -43,13 +50,29 @@ export const idAt = (seq: number) => `e${seq}`;
 export function viewOf(game: Game): BoardView {
   const read = readDraft(game.log, game.draft, idAt);
   const { state } = foldLog(game.log, emptyGame());
-  const order = [...state.lineups.away, ...state.lineups.home];
-  const labelOf = (player: PlayerId | null) => String(order.find(slot => slot.player === player)?.uniform ?? '?');
+  const labelOf = labelsIn(state);
   const chips: BoardChip[] = read.chips.map(chip => ({ ...chip, key: chip.player ?? `chip ${chip.chip}`, label: labelOf(chip.player) }));
   if (read.onDeck !== null) {
-    chips.push({ chip: null, player: read.onDeck, at: 'DECK', auto: false, from: null, key: read.onDeck, label: labelOf(read.onDeck) });
+    chips.push({ chip: null, player: read.onDeck, at: 'DECK', auto: false, from: null, scored: false, key: read.onDeck, label: labelOf(read.onDeck) });
   }
-  return { ...read, chips, over: state.prompt === 'end-game' };
+  return { ...read, play: playIn(state, read.play), chips, over: state.prompt === 'end-game' };
+}
+
+// The play sealed last, from its own taps.
+export function lastPlay({ last }: Play): PlayView | null {
+  if (last === null) return null;
+  const { play } = readDraft(last.log, last.draft, idAt);
+  return playIn(foldLog(last.log, emptyGame()).state, play);
+}
+
+function playIn(state: GameState, play: PlayRead): PlayView {
+  const labelOf = labelsIn(state);
+  return { ...play, batter: labelOf(play.batter), scored: play.scored.map(labelOf) };
+}
+
+function labelsIn({ lineups }: GameState): (player: PlayerId | null) => string {
+  const order = [...lineups.away, ...lineups.home];
+  return player => String(order.find(slot => slot.player === player)?.uniform ?? '?');
 }
 
 // Whether a tap on home, with no chip selected, calls for what comes next and is not the
@@ -63,17 +86,30 @@ export function homeCallsUp({ chips, prompt }: BoardView): boolean {
 export function gesture(game: Game, made: Gesture): Game {
   const draft = addGesture(game.log, game.draft, made);
   if (draft !== game.draft) return { ...game, draft, before: game, cancelUndone: false, lost: 0 };
-  return made.kind === 'pitch' ? pitchToNext(game, made) : game;
+  return made.kind === 'pitch' ? forNext(game, made) : game;
 }
 
-function pitchToNext(game: Game, pitch: Gesture): Game {
+// The play sealed and the gesture made for the batter who then comes up: one tap, and one undo.
+function forNext(game: Game, made: Gesture): Game {
   const sealed = seal(game).game;
   // Not sealed, or the game is over and there is no next batter.
   if (sealed === game) return game;
-  // Taps before this pitch were left out: it would count in their place. It waits with them.
+  // Taps before this one were left out: it would count in their place. It waits with them.
   if (sealed.lost > 0) return sealed;
-  const next = gesture(sealed, pitch);
+  const next = gesture(sealed, made);
   return next === sealed ? game : { ...next, before: game };
+}
+
+// The batter on deck sent straight to a base or out: the play before is sealed first, or
+// says why it cannot stand. In a reopened play he may have taps that waited for it; where
+// they took him from the plate, or ended the half on the bases, they are what is shown.
+export function fromDeck(game: Game, to: 1 | 2 | 3 | 4 | 'OUT'): { game: Game; refusal: string | null } {
+  const view = viewOf(game);
+  if (!homeCallsUp(view)) return { game, refusal: `${view.chips.find(chip => chip.at === 0)?.label} is still at bat` };
+  const sealed = seal(game);
+  if (sealed.game === game) return sealed;
+  if (homeCallsUp(viewOf(sealed.game))) return sealed;
+  return { game: forNext(game, to === 'OUT' ? { kind: 'out', chip: 0 } : { kind: 'move', chip: 0, to }), refusal: null };
 }
 
 // Why a pitch was not taken. The play it would seal may stand, and the taps that waited for

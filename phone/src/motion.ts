@@ -13,6 +13,7 @@ export interface Field {
   bases: Record<1 | 2 | 3 | 4, Point>; // 4 is home
   out: Point; // the OUT target
   deck: Point; // where the next batter waits
+  score: { left: number; top: number; width: number; height: number }; // the corner no chip stands in
 }
 
 export const CASCADE_MS = 300;
@@ -38,6 +39,7 @@ export function fieldOf(width: number, height: number): Field {
     },
     out: { x: width - 48, y: height - 48 },
     deck: { x: 48, y: height - 48 },
+    score: { left: 8, top: 8, width: width / 2 - 40, height: 52 },
   };
 }
 
